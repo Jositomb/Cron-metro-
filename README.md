@@ -1,4 +1,4 @@
-# Mi Presidencia · versión 60
+# Mi Presidencia · versión 61
 
 Cronómetro y bosquejo para presidir la reunión de entre semana y la de fin de semana. Funciona sin conexión y guarda todo en el propio dispositivo.
 
@@ -9,8 +9,15 @@ Cronómetro y bosquejo para presidir la reunión de entre semana y la de fin de 
 1. Antes de nada, exporta una copia desde Opciones › Copia de seguridad.
 2. Sube **todos** los archivos del ZIP a la raíz del repositorio, sustituyendo los anteriores. Respecto a la v45 hay archivos nuevos: `heartbeat.js`, `robust.js`, `big-clock.js`, `facil.js`, `unica.js`, `mejoras.css`, `apariencia.css`, `distintivo.css`, `nueva-version.py` y los iconos `icon-180.png`, `icon-192.png` e `icon-512.png`.
 3. Deja el workflow de GitHub donde está. Espera a que termine la publicación (marca verde en Actions).
-4. Cierra todas las ventanas de la aplicación y vuelve a abrirla. En Opciones debe aparecer **v60**.
+4. Cierra todas las ventanas de la aplicación y vuelve a abrirla. En Opciones debe aparecer **v61**.
 5. No borres los datos del navegador: tus preparaciones, programas y trazos se conservan y se convierten solos.
+
+## Novedades de la v61 · lo básico a la vista
+- **«📖 Guía de la semana» siempre visible** arriba, junto al candado. Si la preparación está bloqueada, pregunta antes de desbloquearla para cargar la guía.
+- **El botón del menú se llama «Opciones»** y muestra solo lo de cada semana: Guía de la semana, Avisos a participantes, Organizar asignaciones, Resumen, Deshacer último cambio y Finalizar reunión.
+- **Todo lo demás está en «Opciones › Más opciones»** (cerrado al abrir): pasar a otro dispositivo, copias de seguridad, programas semanales, ensayo, historial, horario, atril oscuro, letra… No se ha borrado nada.
+- **Sin extras a la vista:** las frases sugeridas, la cuenta atrás, la columna de progreso y el aviso de retraso ya no se muestran. Para recuperarlos: Opciones › Más opciones › «Extras visibles».
+- El fin de semana sigue la misma idea: «☰ Opciones de la reunión», con «Finalizar reunión» arriba y el resto en «Más opciones».
 
 ## Novedades de la v60 · más clara
 **Más fácil de usar**

@@ -1,4 +1,4 @@
-# Mi Presidencia · versión 60
+# Mi Presidencia · versión 61
 
 ## Actualizar
 Exporta primero una copia de seguridad desde Opciones. Sube los archivos de este ZIP a la raíz del repositorio sustituyendo los anteriores. Mantén el workflow de GitHub en su ruta actual. Espera a que la publicación termine y cierra todas las ventanas de la aplicación antes de abrir de nuevo.
@@ -76,3 +76,9 @@ Cuando empiece la canción inicial, pulsa «Empezar reunión» en la barra de ab
 2. Al empezar la canción, pulsa «Empezar reunión» en la barra de abajo.
 3. En cada parte: «Inicio» al empezar y «Fin» al terminar. Se abre sola la siguiente.
 4. En las partes de estudiantes, marca el consejo rápido mientras hablan y, tras «Fin», da el consejo y pulsa «Fin del consejo».
+
+## Dónde está cada cosa (v61)
+- Arriba: «📖 Guía de la semana», el candado y Programa.
+- En cada parte: Inicio, Fin y «⋯» (Pausa, Deshacer, Reiniciar, Reloj grande).
+- Abajo: la barra con «Empezar reunión» y el siguiente paso.
+- «Opciones»: lo de cada semana. Lo demás, en «Más opciones».

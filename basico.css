@@ -1,0 +1,32 @@
+/* v61 · Lo básico a la vista. */
+
+/* Guía de la semana: siempre visible arriba */
+.guide-quick{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #c8bea9!important;background:#f8f1e5!important;color:#28666c!important;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:none!important}
+body.prep-locked #toolsMenu #guideOpen{display:flex!important}
+@media (max-width:520px){.guide-quick{padding:0 10px;font-size:13px}}
+
+/* El botón del menú dice «Opciones» */
+#toolsToggle{display:inline-flex!important;align-items:center;gap:6px;width:auto!important;padding:0 14px!important}
+#toolsToggle .v61-label{font-size:14px;font-weight:700;letter-spacing:0}
+
+/* Menú corto */
+.menu-quick{display:flex;flex-direction:column;gap:8px;padding:6px 0 12px;border-bottom:1px solid #e2d8c6}
+.menu-quick>button,.menu-quick>label{width:100%!important;box-sizing:border-box;min-height:48px!important;font-size:16px!important;justify-content:flex-start!important;text-align:left}
+.menu-quick>#guideOpen{background:#28666c!important;color:#fff!important;border-color:#28666c!important;font-weight:700}
+.menu-quick>#stopTotal{color:#7d3341!important}
+.more-options{margin-top:10px}
+.more-options>summary{list-style:none;min-height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-radius:12px;border:1px solid #d6cbb6;
+  color:#28666c;font-weight:700;font-size:15px;cursor:pointer}
+.more-options>summary::-webkit-details-marker{display:none}
+.more-options>summary::after{content:"▾";font-size:14px}
+.more-options[open]>summary::after{content:"▴"}
+.more-options-body{display:flex;flex-direction:column;gap:6px;padding-top:8px}
+.more-options-body>button{width:100%;box-sizing:border-box}
+.extras-toggle{min-height:44px;border-radius:12px;border:1px dashed #c8bea9!important;background:transparent!important;color:#5a6256!important;font-size:14px;text-align:left;padding:0 12px}
+.extras-toggle[aria-pressed=true]{border-style:solid!important;color:#28666c!important}
+.weekend-footer .menu-quick>button{min-height:48px}
+
+/* Extras ocultos salvo que se activen en «Más opciones» */
+body:not(.extras-on) :is(.intro-suggestion,.v60-next-intro,.recovery-tip,.progress-spine,.start-banner,.next-meeting,.swipe-hint){display:none!important}
+/* El menú siempre cabe por encima de la barra de abajo */
+#toolsDisclosure[open]>.options-menu{max-height:calc(100dvh - 210px - env(safe-area-inset-bottom))!important}
