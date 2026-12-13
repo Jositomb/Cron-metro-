@@ -95,6 +95,47 @@ def collect_weeks(today):
                 warn(f'Semana omitida ({url}): {e}')
             time.sleep(.25)
     return weeks
+# ---------- La Atalaya (edición de estudio): artículo de cada semana ----------
+WEEK_RE=re.compile(r'(\d{1,2})(?:\s+DE\s+('+'|'.join(MONTHS)+r'))?(?:\s+DE\s+(\d{4}))?\s*[-–]\s*(\d{1,2})\s+DE\s+('+'|'.join(MONTHS)+r')\s+DE\s+(\d{4})',re.I)
+def parse_wt(raw,url):
+    body=re.search(r'<article\b[^>]*\bid=["\']article["\'][^>]*>(.*?)</article>',raw,re.S|re.I)
+    raw_article=body[1] if body else raw
+    t=text(raw_article)
+    w=WEEK_RE.search(t[:3000])
+    if not w:return None
+    d1,m1,y1,d2,m2,y2=w.groups()
+    month=MONTHS.index((m1 or m2).lower())+1;year=int(y1 or y2)
+    if not m1 and int(d1)>int(d2):month=month-1 or 12
+    if not y1 and month==12 and m2.lower()=='enero':year-=1
+    monday=dt.date(year,month,int(d1))
+    if monday.weekday()!=0:raise ValueError('La semana no empieza en lunes')
+    h1=re.search(r'<h1\b[^>]*>(.*?)</h1>',raw_article,re.S|re.I)
+    title=text(h1[1]) if h1 else ''
+    if not title or len(title)>200:raise ValueError('Sin título')
+    songs=re.findall(r'CANCI[ÓO]N\s+(\d{1,3})\b',t,re.I)
+    return {'week':monday.isoformat(),'title':title,'url':url,'openingSong':songs[0] if songs else '','closingSong':songs[-1] if len(songs)>1 else ''}
+def collect_wt(today):
+    weeks={}
+    for offset in [-3,-2,-1,0]:
+        m=today.month+offset;year=today.year+(m-1)//12;m=(m-1)%12+1
+        index=f'{BASE}/es/biblioteca/revistas/atalaya-estudio-{MONTHS[m-1]}-{year}/'
+        try:page=download(index)
+        except Exception as e:
+            warn(f'No se pudo descargar {index}: {e}');continue
+        path=urlparse(index).path
+        links=[]
+        for h in re.findall(r'href=["\']([^"\'#?]+)["\']',page):
+            u=urljoin(index,html.unescape(h))
+            p=urlparse(u).path
+            if p.startswith(path) and p!=path and p.count('/')==path.count('/')+1 and u not in links:links.append(u)
+        for url in links[:12]:
+            try:
+                a=parse_wt(download(url),url)
+                if a:weeks[a['week']]=a
+            except Exception as e:
+                warn(f'Artículo omitido ({url}): {e}')
+            time.sleep(.25)
+    return weeks
 def main():
     today=dt.date.today()
     try:weeks=collect_weeks(today)
@@ -106,6 +147,12 @@ def main():
     for p in ROOT.iterdir():
         if p.is_file() and p.suffix in ['.html','.js','.css','.json','.svg','.webmanifest','.png']:shutil.copy2(p,public/p.name)
     dest=public
+    try:wt=collect_wt(today)
+    except Exception as e:
+        warn(f'La Atalaya no disponible: {e}');wt={}
+    if wt:
+        (dest/'watchtower.json').write_text(json.dumps({'schema':1,'updated':dt.datetime.now(dt.timezone.utc).isoformat(),'weeks':[wt[k] for k in sorted(wt)]},ensure_ascii=False),encoding='utf-8')
+        print(f'La Atalaya: {len(wt)} semanas.')
     if not weeks:
         print('App publicada sin guía nueva (se mantiene el índice del repositorio).');return
     for key,week in weeks.items():(dest/('guide-'+key+'.json')).write_text(json.dumps(week,ensure_ascii=False),encoding='utf-8')

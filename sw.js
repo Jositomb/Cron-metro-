@@ -1,9 +1,9 @@
 'use strict';
 // Caché para usar Mi Presidencia sin conexión.
 // La app nueva es imprescindible; la versión anterior (clasica.html y sus archivos) se guarda si se puede.
-const CACHE='cronometro-reunion-v65',BASE=new URL('./',self.location.href);
-const ASSETS=['./index.html','./mp.js?v=65','./mp.css?v=65','./manifest.webmanifest'];
-const OPTIONAL=['./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./clasica.html','./actualizar.html','./heartbeat.js?v=65','./robust.js?v=65','./big-clock.js?v=65','./mejoras.css?v=65','./apariencia.css?v=65','./facil.js?v=65','./unica.js?v=65','./avisos.js?v=65','./resaltar.js?v=65','./seguro.js?v=65','./sencillo.js?v=65','./claro.js?v=65','./basico.js?v=65','./basico.css?v=65','./claro.css?v=65','./distintivo.css?v=65','./clarity.js?v=65','./presidencia.css?v=65','./presidencia.js?v=65','./weekday.html','./weekend.html','./portal.css?v=65','./home.js?v=65','./weekend.js?v=65','./app.css?v=65','./polish.css?v=65','./colour.css?v=65','./outline-model.js?v=65','./outline-view.js?v=65','./model.js?v=65','./timers.js?v=65','./storage.js?v=65','./app.js?v=65','./programs.js?v=65','./inline-edit.js?v=65','./sections.js?v=65','./lesson-panel.js?v=65','./support.js?v=65','./offline.js?v=65','./menu.js?v=65','./ink.js?v=65','./new-meeting.js?v=65','./guide-import.js?v=65','./guide-index.json'];
+const CACHE='cronometro-reunion-v66',BASE=new URL('./',self.location.href);
+const ASSETS=['./index.html','./mp.js?v=66','./mp.css?v=66','./manifest.webmanifest'];
+const OPTIONAL=['./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./clasica.html','./actualizar.html','./heartbeat.js?v=66','./robust.js?v=66','./big-clock.js?v=66','./mejoras.css?v=66','./apariencia.css?v=66','./facil.js?v=66','./unica.js?v=66','./avisos.js?v=66','./resaltar.js?v=66','./seguro.js?v=66','./sencillo.js?v=66','./claro.js?v=66','./basico.js?v=66','./basico.css?v=66','./claro.css?v=66','./distintivo.css?v=66','./clarity.js?v=66','./presidencia.css?v=66','./presidencia.js?v=66','./weekday.html','./weekend.html','./portal.css?v=66','./home.js?v=66','./weekend.js?v=66','./app.css?v=66','./polish.css?v=66','./colour.css?v=66','./outline-model.js?v=66','./outline-view.js?v=66','./model.js?v=66','./timers.js?v=66','./storage.js?v=66','./app.js?v=66','./programs.js?v=66','./inline-edit.js?v=66','./sections.js?v=66','./lesson-panel.js?v=66','./support.js?v=66','./offline.js?v=66','./menu.js?v=66','./ink.js?v=66','./new-meeting.js?v=66','./guide-import.js?v=66','./guide-index.json','./watchtower.json'];
 const ALL=[...ASSETS,...OPTIONAL];
 async function store(cache,path,required){
   const url=new URL(path,BASE),fresh=new URL(url);
@@ -22,7 +22,7 @@ self.addEventListener('fetch',e=>{
   const url=new URL(e.request.url);
   if(e.request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname)||url.pathname.endsWith('/version.json'))return;
   const rel=url.pathname.slice(BASE.pathname.length)||'index.html';
-  if(/^guide-(?:index|\d{4}-\d{2}-\d{2})\.json$/.test(rel)){
+  if(/^(?:guide-(?:index|\d{4}-\d{2}-\d{2})|watchtower)\.json$/.test(rel)){
     e.respondWith(caches.open(CACHE).then(async c=>{
       try{const r=await fetch(e.request);if(r.ok){await c.put(new URL(rel,BASE).href,r.clone());return r}}catch(err){}
       return (await c.match(e.request,{ignoreSearch:true}))||new Response('Sin guía disponible sin conexión',{status:503});

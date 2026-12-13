@@ -25,3 +25,9 @@ Enviar al otro dispositivo · Recibir del otro dispositivo · Guardar copia · D
 - **Palabras de conclusión** tiene tres apartados: **Repaso de la reunión**, **Próxima reunión** y **Anuncios**. Escríbelos antes; con la app bloqueada se leen en letra grande.
 
 - **Fin de semana:** en la tarjeta del Discurso público está el apartado **📣 Próxima semana** (tema, discursante y congregación). Sale en el programa entre el discurso y La Atalaya, y la barra te recuerda anunciarlo. Con «Preparar reunión nueva» pasa a ser el discurso de esa semana.
+
+## Novedades v66
+- **👥 Hermanos (menú ☰):** nombres y teléfonos. Al escribir un nombre se autocompleta y debajo ves cuándo tuvo su última parte. Con el teléfono guardado, «Avisar» abre WhatsApp directamente en su chat (la primera vez te pide el número).
+- **Historial:** se guarda solo al pulsar «Finalizar reunión». En 👥 Hermanos puedes ordenar por «más tiempo sin parte».
+- **La Atalaya:** en Fin de semana se carga sola la de esa semana (tema y canciones). Con «📖 La Atalaya» puedes elegir otra semana.
+- **Avisos pendientes:** al abrir, un recuadro verde te dice a quién falta avisar. En «Próxima semana» puedes avisar también al discursante.

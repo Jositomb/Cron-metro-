@@ -325,3 +325,29 @@ html,body{background:
 .nt-who{margin:0;font-size:18px}
 .nt-cong{color:#7a6a50}
 .card .next-talk{margin:0}
+
+/* Hermanos e historial */
+.last-hint{font-size:13px;color:var(--muted);min-height:0}
+.last-hint:empty{display:none}
+.hermanos{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hermanos>li{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-radius:14px;box-shadow:0 1px 4px #4d3d2410}
+.h-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.h-main .hist summary{font-size:13px;color:var(--muted);cursor:pointer}
+.h-main .hist ul{margin:4px 0 0;padding-left:16px;font-size:13px;color:var(--muted)}
+.hermanos .phone{width:140px;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);background:#fffefb}
+.hermanos .del{border:0;background:transparent;color:var(--muted);font-size:18px;width:36px;height:36px;border-radius:18px}
+.h-tools,.h-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.h-tools .select{flex:1;margin:0}
+.h-add{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.h-add .select{flex:1 1 140px;margin:0}
+@media (max-width:560px){.hermanos>li{flex-wrap:wrap}.hermanos .phone{flex:1}}
+.wt-info .nt-theme{margin:10px 0 4px}
+
+/* Recordatorio de avisos pendientes */
+.pending-banner{display:flex;align-items:center;gap:10px;margin:6px 0 10px;padding:10px 12px 10px 14px;border-radius:14px;background:linear-gradient(135deg,#e7f3ec,#d9ede2);border:1px solid #b9dcc7;box-shadow:0 4px 14px -8px #2c654a}
+.pending-banner>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.pending-banner b{color:#1f5139}
+.pending-banner small{color:#4b6b5a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-banner .mini{background:#2c654a;border-color:#2c654a;color:#fff}
+.pending-banner .x{border:0;background:transparent;color:#4b6b5a;font-size:16px;width:32px;height:32px}
+.next-talk .person{align-items:flex-end}
