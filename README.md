@@ -1,17 +1,35 @@
-# Mi Presidencia · versión 61
+# Mi Presidencia · versión 62 (app nueva)
 
-Cronómetro y bosquejo para presidir la reunión de entre semana y la de fin de semana. Funciona sin conexión y guarda todo en el propio dispositivo.
+App rehecha desde cero: una sola página, ligera y fiable, para presidir entre semana y fin de semana.
 
-- **Cómo usarla:** LEEME-MIERCOLES.md
-- **Activar la descarga automática de la guía (una sola vez):** ACTIVAR-GUIA.md
+- **Cómo usarla:** LEEME-MIERCOLES.md (una página).
+- **Descarga automática de la guía:** ACTIVAR-GUIA.md (ya configurado).
 
-## Actualizar a esta versión
-1. Antes de nada, exporta una copia desde Opciones › Copia de seguridad.
-2. Sube **todos** los archivos del ZIP a la raíz del repositorio, sustituyendo los anteriores. Respecto a la v45 hay archivos nuevos: `heartbeat.js`, `robust.js`, `big-clock.js`, `facil.js`, `unica.js`, `mejoras.css`, `apariencia.css`, `distintivo.css`, `nueva-version.py` y los iconos `icon-180.png`, `icon-192.png` e `icon-512.png`.
-3. Deja el workflow de GitHub donde está. Espera a que termine la publicación (marca verde en Actions).
-4. Cierra todas las ventanas de la aplicación y vuelve a abrirla. En Opciones debe aparecer **v61**.
-5. No borres los datos del navegador: tus preparaciones, programas y trazos se conservan y se convierten solos.
+## Actualizar
+1. Sube **todos** los archivos del ZIP a la raíz del repositorio, sustituyendo los anteriores. Los nuevos son `mp.js`, `mp.css` y `clasica.html`.
+2. Espera la marca verde en **Actions**. La app se actualiza sola en cuanto no haya una reunión en marcha.
+3. La primera vez trae automáticamente tu preparación de la versión anterior (nombres, notas, lecciones, cuadernos, avisos y el fin de semana). Los datos originales no se tocan.
 
+## Qué hay en la app nueva
+- **Pestañas Entre semana / Fin de semana**, siempre arriba, con el reloj TOTAL y el ritmo («a tiempo», «+01:20 tarde»).
+- **📖 Guía de la semana** siempre visible. Conserva los nombres al cargar otra semana.
+- **Preparar sin editores:** abre una parte y escribe directamente. Todo se guarda al momento.
+- **Avisos** junto a cada nombre y lista completa en el botón «Avisos».
+- **🔓 Bloquear:** con la preparación bloqueada no se puede editar nada por error. «Empezar reunión» bloquea sola.
+- **Un botón abajo que siempre dice qué toca**, y los mismos Inicio / Fin en la parte abierta, con el tiempo que **queda** en grande. Al terminar una parte se abre la siguiente.
+- **Consejo:** fichas para encomiar o mejorar, subrayado de la lección con el Apple Pencil y cuaderno a mano (más fluido y sin el antiguo límite).
+- **Nombres en rojo**, estudiante y acompañante juntos.
+- **Menú ☰:** enviar y recibir del otro dispositivo, copia de seguridad, deshacer, poner a cero, reunión nueva y versión anterior.
+- **Funciona sin conexión** y nunca se actualiza en plena reunión.
+
+## Lo que se ha quitado para simplificar
+El reloj a pantalla completa, el historial, la cuenta atrás, las frases sugeridas, el modo ensayo, los programas semanales guardados, el atril oscuro y el deslizar entre partes. Si alguna vez necesitas algo de eso: Menú ☰ › **Abrir la versión anterior** (sigue funcionando, con sus propios datos).
+
+## Para futuras versiones
+`python3 nueva-version.py` cambia el número de versión en todos los archivos a la vez.
+
+---
+# Historial de la versión anterior
 ## Novedades de la v61 · lo básico a la vista
 - **«📖 Guía de la semana» siempre visible** arriba, junto al candado. Si la preparación está bloqueada, pregunta antes de desbloquearla para cargar la guía.
 - **El botón del menú se llama «Opciones»** y muestra solo lo de cada semana: Guía de la semana, Avisos a participantes, Organizar asignaciones, Resumen, Deshacer último cambio y Finalizar reunión.

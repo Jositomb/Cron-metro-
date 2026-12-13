@@ -22,6 +22,7 @@ rules = [
     (r"cronometro-reunion-v" + old + r"\b", 'cronometro-reunion-v' + new),
     (r"BUILD='" + old + "'", "BUILD='" + new + "'"),
     (r'<small>v' + old + r'</small>', '<small>v' + new + '</small>'),
+    (r"VERSION='" + old + "'", "VERSION='" + new + "'"),
 ]
 changed = []
 for path in sorted(root.iterdir()):
