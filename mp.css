@@ -235,3 +235,9 @@ body.locked .name.empty{display:none}
 .btn[hidden],.more-box button[hidden]{display:none}
 .counsel-b{flex:1 1 auto}
 @media (max-width:560px){.card.has-counsel .dial{width:130px;height:130px}.card.has-counsel .clock-big{font-size:34px}}
+
+/* Palabras de conclusión en tres bloques */
+.conclusion-parts{display:grid;gap:10px}
+.conclusion-parts>.field,.conclusion-parts>.ro{border-left:4px solid var(--teal);padding-left:10px}
+.conclusion-parts small{font-weight:700;color:var(--teal);letter-spacing:.04em}
+.conclusion-parts .ro>div{font-size:19px;line-height:1.4;white-space:pre-wrap}

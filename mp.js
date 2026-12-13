@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='63';
+const VERSION='64';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -42,7 +42,7 @@ const PERSON_LABEL={opening:'Presidente',treasure:'Discursante',pearls:'Conducto
 function part(o){
   return {id:o.id||uid(),title:str(o.title,150)||'Asignación',min:Math.max(0,Math.min(180,Number(o.min)||0)),group:str(o.group,60),kind:str(o.kind,20)||'living',
     person:str(o.person,120),companion:str(o.companion,120),reader:str(o.reader,120),theme:str(o.theme,300),song:str(o.song,150),
-    notes:str(o.notes,8000),guideText:str(o.guideText,16000),guideUrl:str(o.guideUrl,2048),lesson:str(o.lesson,120),lessonUrl:str(o.lessonUrl,2048),
+    notes:str(o.notes,8000),review:str(o.review,8000),nextMeeting:str(o.nextMeeting,8000),announcements:str(o.announcements,8000),guideText:str(o.guideText,16000),guideUrl:str(o.guideUrl,2048),lesson:str(o.lesson,120),lessonUrl:str(o.lessonUrl,2048),
     lessonText:str(o.lessonText,16000),marks:Array.isArray(o.marks)?o.marks.filter(m=>m&&Number.isInteger(m.s)&&Number.isInteger(m.e)&&m.e>m.s).slice(0,400):[],
     marksOf:str(o.marksOf,40),ink:validInk(o.ink)?o.ink:[],chips:Array.isArray(o.chips)?o.chips.filter(x=>typeof x==='string').slice(0,40):[],
     counselMin:COUNSEL_KINDS.includes(o.kind)?Math.max(0,Math.min(10,Number(o.counselMin??1)||0)):0,
@@ -404,8 +404,17 @@ function openCard(m,p){
   if(weekend){const f=field('Canción',p.song,set('song'),{});if(f)body.append(f)}
   if(!UI.locked)body.append(h('div',{class:'two'},field('Minutos',String(p.min),v=>{p.min=Math.max(0,Math.min(180,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}),
     isCounsel(p)||COUNSEL_KINDS.includes(p.kind)?field('Consejo (min)',String(p.counselMin),v=>{p.counselMin=Math.max(0,Math.min(10,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}):null));
-  const notes=field('Notas para presentar',p.notes,set('notes'),{long:true,rows:4,placeholder:'Lo que quieres decir al presentar esta parte'});
-  if(notes)body.append(notes);
+  if(p.kind==='conclusion'){
+    // Palabras de conclusión, en tres bloques.
+    const blocks=[['1 · Repaso de la reunión','review','Ideas principales de hoy'],['2 · Próxima reunión','nextMeeting','Lectura, partes y quién participa'],['3 · Anuncios','announcements','Avisos para la congregación']];
+    const box=h('div',{class:'conclusion-parts'});
+    for(const [label,k,ph] of blocks){const f=field(label,p[k],set(k),{long:true,rows:3,placeholder:ph});if(f)box.append(f)}
+    if(p.notes){const f=field('Otras notas',p.notes,set('notes'),{long:true,rows:2});if(f)box.append(f)}
+    if(box.children.length)body.append(box);
+  }else{
+    const notes=field('Notas para presentar',p.notes,set('notes'),{long:true,rows:4,placeholder:'Lo que quieres decir al presentar esta parte'});
+    if(notes)body.append(notes);
+  }
   if(p.guideText)body.append(h('details',{class:'guide-text'},h('summary',{},'Texto de la guía'),h('div',{class:'ro-long'},p.guideText),p.guideUrl?h('a',{href:p.guideUrl,target:'_blank',rel:'noopener'},'Abrir en jw.org ↗'):null));
   if(COUNSEL_KINDS.includes(p.kind))body.append(counselArea(p));
   // Siguiente
@@ -660,7 +669,7 @@ function applyGuide(g,keepNames){
     const kind=src.kind||'living',prior=keepNames?old.get(newSlots[i]):null;
     const sameLesson=prior&&prior.lesson===(src.lesson||'');
     return part({title:src.title,min:src.min,group:['opening','conclusion'].includes(kind)?'':group,kind,guideText:src.guideText,guideUrl:src.guideUrl,lesson:src.lesson,lessonUrl:src.lessonUrl,
-      person:prior?.person,companion:prior?.companion,reader:prior?.reader,notes:prior?.notes,counselMin:prior?.counselMin??1,
+      person:prior?.person,companion:prior?.companion,reader:prior?.reader,notes:prior?.notes,review:prior?.review,nextMeeting:prior?.nextMeeting,announcements:prior?.announcements,counselMin:prior?.counselMin??1,
       lessonText:sameLesson?prior.lessonText:'',marks:sameLesson?prior.marks:[],marksOf:sameLesson?prior.marksOf:'',id:prior?.id});
   });
   const gm=g.meeting||{};

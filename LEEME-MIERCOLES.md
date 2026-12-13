@@ -21,3 +21,5 @@
 
 ## Menú ☰
 Enviar al otro dispositivo · Recibir del otro dispositivo · Guardar copia · Deshacer · Poner a cero los tiempos · Preparar reunión nueva · Abrir la versión anterior.
+
+- **Palabras de conclusión** tiene tres apartados: **Repaso de la reunión**, **Próxima reunión** y **Anuncios**. Escríbelos antes; con la app bloqueada se leen en letra grande.

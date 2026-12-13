@@ -175,3 +175,6 @@ Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de 
 - Consejo en dos pasos: «Fin» para la asignación, «▶ Consejo» abre un segundo reloj, «Fin del consejo» pasa a la siguiente. «⋯ → Pasar sin consejo».
 - «Avisar» abre WhatsApp con el mensaje ya escrito y marca «✓ Avisado».
 - La canción intermedia se muestra antes de «Nuestra vida cristiana».
+
+## Novedades v64
+- Palabras de conclusión dividida en Repaso de la reunión, Próxima reunión y Anuncios.
