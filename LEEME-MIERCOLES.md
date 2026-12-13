@@ -4,13 +4,14 @@
 1. Pulsa **📖 Guía de la semana** y luego **Cargar esta semana**. Los nombres ya escritos se conservan si dejas marcada la casilla.
 2. Rellena **Datos de la reunión** (presidente, canciones, oraciones).
 3. Toca cada parte para abrirla y escribe los nombres. Se guardan solos.
-4. Pulsa **Avisar** junto a cada nombre cuando hayas avisado a esa persona.
+4. Pulsa **💬 Avisar** junto a cada nombre: se abre WhatsApp con el mensaje escrito, eliges el contacto y lo envías. Queda marcado **✓ Avisado** (tócalo otra vez para desmarcar).
 5. Cuando esté todo, pulsa **🔓 Bloquear**.
 
 ## Presidir
 - El botón grande de abajo dice siempre qué toca: **Empezar reunión** (al empezar la canción) → **Inicio** → **Fin** → … → **Finalizar reunión**.
 - En la parte abierta tienes los mismos **Inicio** y **Fin**, y el tiempo que **queda** en grande.
-- En las partes de estudiantes, tras **Fin** empieza el **consejo**: marca las fichas, mira la lección subrayada o el cuaderno, y pulsa **Fin del consejo**.
+- En las partes con consejo, **Fin** solo para el tiempo de la asignación (se queda a la vista). Pulsa **▶ Consejo**: aparece un segundo reloj al lado. Al pulsar **Fin del consejo** pasa a la siguiente. Si no das consejo: **⋯ → Pasar sin consejo**.
+- La canción intermedia aparece al terminar «Seamos mejores maestros», antes de «Nuestra vida cristiana».
 - Si te equivocas: **⋯** en la parte → **Deshacer**.
 
 ## Consejo

@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='62';
+const VERSION='63';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -160,6 +160,9 @@ const isCounsel=p=>COUNSEL_KINDS.includes(p.kind)&&p.counselMin>0;
 const running=m=>m.parts.find(p=>p.t.started!=null)||null;
 const inCounsel=m=>m.parts.find(p=>p.c.started!=null)||null;
 const nextPart=m=>m.parts.find(p=>!p.t.done)||null;
+const firstLiving=m=>m===S?m.parts.find(p=>p.kind==='living'||p.kind==='study')||null:null;
+// Consejo pendiente: asignación terminada cuyo consejo aún no ha empezado.
+const pendingCounsel=m=>m===S&&!m.endedAt?m.parts.find(p=>isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done)||null:null;
 const meetingStarted=m=>m.total.started!=null||val(m.total)>0;
 function numbered(m,p){
   if(UI.view==='finde'||['opening','conclusion'].includes(p.kind))return p.title;
@@ -183,9 +186,11 @@ function startMeeting(){
   toast('Reunión en marcha. Pulsa Inicio cuando empiece la primera parte.');
 }
 function startPart(p){
-  const m=M(),cur=running(m),coun=inCounsel(m);
+  const m=M(),cur=running(m),coun=inCounsel(m),pend=pendingCounsel(m);
   const expected=nextPart(m);
   if(cur&&cur!==p&&!confirm('¿Terminar «'+cur.title+'» e iniciar «'+p.title+'»?'))return;
+  if(pend&&pend!==p&&!confirm('«'+pend.title+'» tiene el consejo pendiente. ¿Iniciar «'+p.title+'» sin darlo?'))return;
+  if(pend&&pend!==p)pend.c.done=true;
   if(!cur&&!coun&&meetingStarted(m)&&expected&&expected!==p&&!p.t.done&&!confirm('¿Iniciar «'+p.title+'» fuera de orden? Lo siguiente es «'+expected.title+'».'))return;
   remember(m);
   if(cur&&cur!==p){stop(cur.t);cur.t.done=true}
@@ -196,9 +201,12 @@ function startPart(p){
 }
 function finishPart(p){
   const m=M();remember(m);stop(p.t);p.t.done=true;
-  if(UI.view==='semana'&&isCounsel(p)&&m.total.started!=null){p.c.started=now();p.c.done=false;UI.open=p.id;save();render();return}
+  // Con consejo: se para la asignación y espera a que pulses «Consejo».
+  if(m===S&&isCounsel(p)){p.c.done=false;UI.open=p.id;save();render();return}
   openNext(p);
 }
+function startCounsel(p){const m=M();remember(m);p.c.started=now();p.c.done=false;if(m.total.started==null)m.total.started=now();UI.open=p.id;save();render();wake()}
+function skipCounsel(p){const m=M();remember(m);stop(p.c);p.c.done=true;openNext(p)}
 function finishCounsel(p){const m=M();remember(m);stop(p.c);p.c.done=true;openNext(p)}
 function openNext(p){
   const m=M(),i=m.parts.indexOf(p),n=m.parts.slice(i+1).find(x=>!x.t.done)||null;
@@ -208,7 +216,7 @@ function pausePart(p){const m=M();remember(m);stop(p.t);save();render()}
 function resetPart(p){if(!confirm('¿Poner a cero el tiempo de «'+p.title+'»?'))return;const m=M();remember(m);p.t=timer();p.c=timer();save();render()}
 function endMeeting(){
   const m=M();remember(m);
-  for(const p of m.parts){if(p.t.started!=null){stop(p.t);p.t.done=true}if(p.c.started!=null){stop(p.c);p.c.done=true}}
+  for(const p of m.parts){if(p.t.started!=null){stop(p.t);p.t.done=true}if(p.c.started!=null){stop(p.c);p.c.done=true}if(isCounsel(p)&&p.t.done)p.c.done=true}
   stop(m.total);m.endedAt=now();save();render();wake();showSummary();
 }
 function resetTimes(){
@@ -249,11 +257,38 @@ function people(){
   return list;
 }
 const avisado=(key,name)=>!!name&&M().avisos[key]===name.trim();
+// Mensaje para WhatsApp según lo que le toca a cada persona.
+function messageFor(key,name){
+  const first=name.trim().split(/\s+/)[0],m=M();
+  const when=UI.view==='semana'?'en la reunión de entre semana'+(S.label?' ('+S.label+')':''):'en la reunión del fin de semana';
+  let what='tienes una parte '+when;
+  if(key==='m:chairman')what='te toca presidir '+when.replace(/^en /,'');
+  else if(key==='m:openingPrayer')what='tienes la oración inicial '+when;
+  else if(key==='m:closingPrayer')what='tienes la oración final '+when;
+  else{
+    const [id,role]=key.split(':'),p=m.parts.find(x=>x.id===id);
+    if(p){
+      const part='«'+p.title+'» ('+p.min+' min)';
+      if(role==='companion')what='acompañas a '+(p.person||'tu compañero')+' en '+part+' '+when;
+      else if(role==='reader')what='eres el lector en «'+p.title+'» '+when;
+      else if(p.kind==='talk')what='tienes el discurso público '+when+(p.theme?': «'+p.theme+'»':'');
+      else if(p.kind==='wt')what='diriges el Estudio de La Atalaya '+when;
+      else what='tienes la parte '+part+' '+when+(p.companion?', con '+p.companion:'')+(p.lesson?'. Lección: '+p.lesson:'');
+    }
+  }
+  return 'Hola, '+first+'. Te recuerdo que '+what+'. ¡Muchas gracias!';
+}
+function sendWhatsApp(key,name){
+  const url='https://wa.me/?text='+encodeURIComponent(messageFor(key,name));
+  const w=window.open(url,'_blank');if(!w)location.href=url;
+}
+// «Avisar» abre WhatsApp con el mensaje y lo marca; tocar «✓ Avisado» lo desmarca.
+function avisar(key,name){if(!avisado(key,name))sendWhatsApp(key,name);toggleAviso(key,name)}
 function toggleAviso(key,name){const m=M();if(avisado(key,name))delete m.avisos[key];else m.avisos[key]=name.trim();save();render()}
 function avisoBtn(key,name){
   if(!name||UI.locked)return null;
   const done=avisado(key,name);
-  return h('button',{type:'button',class:'aviso'+(done?' done':''),'aria-pressed':String(done),'aria-label':(done?'Avisado: ':'Marcar avisado: ')+name,onclick:e=>{e.stopPropagation();toggleAviso(key,name)}},done?'✓ Avisado':'Avisar');
+  return h('button',{type:'button',class:'aviso'+(done?' done':''),'aria-pressed':String(done),'aria-label':(done?'Avisado: ':'Marcar avisado: ')+name,onclick:e=>{e.stopPropagation();avisar(key,name)}},done?'✓ Avisado':'💬 Avisar');
 }
 
 /* ===================== pantalla ===================== */
@@ -276,9 +311,10 @@ function render(){
   main.append(meetingCard(m));
   let group=null;
   for(const p of m.parts){
+    // Canción intermedia: al terminar «Seamos mejores maestros», antes de «Nuestra vida cristiana».
+    if(UI.view==='semana'&&p===firstLiving(m)&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.middleSong));
     if(UI.view==='semana'&&p.group&&p.group!==group){group=p.group;const g=GROUPS[p.group]||{name:p.group,tone:'living'};main.append(h('h2',{class:'group tone-'+g.tone},g.name))}
     if(UI.view==='semana'&&!p.group&&group&&p.kind==='conclusion')group=null;
-    if(UI.view==='semana'&&p.kind==='study'&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.middleSong));
     main.append(UI.open===p.id?openCard(m,p):row(m,p));
   }
   if(UI.view==='semana'&&S.meeting.closingSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')));
@@ -338,15 +374,22 @@ function openCard(m,p){
   // Reloj
   const r=ring('clock-ring');
   const big=h('strong',{class:'clock-big'}),lab=h('small',{class:'clock-label'}),sub=h('p',{class:'clock-sub'});
-  const startB=h('button',{type:'button',class:'btn start',onclick:()=>startPart(p)},'▶ Inicio');
-  const endB=h('button',{type:'button',class:'btn end',onclick:()=>p.c.started!=null?finishCounsel(p):finishPart(p)},'■ Fin');
+  const startB=h('button',{type:'button',class:'btn start',onclick:guard(()=>startPart(p))},'▶ Inicio');
+  const endB=h('button',{type:'button',class:'btn end',onclick:guard(()=>finishPart(p))},'■ Fin');
+  const counselB=h('button',{type:'button',class:'btn start counsel-b',onclick:guard(()=>startCounsel(p))},'▶ Consejo');
+  const counselEndB=h('button',{type:'button',class:'btn end counsel-b',onclick:guard(()=>finishCounsel(p))},'■ Fin del consejo');
+  const skipB=h('button',{type:'button',onclick:()=>skipCounsel(p)},'⏭ Pasar sin consejo');
+  const c2=ring('clock-ring'),cBig=h('strong',{class:'clock-big'}),cLab=h('small',{class:'clock-label'},'CONSEJO'),cSub=h('p',{class:'clock-sub'});
+  const counselDial=h('div',{class:'dial-wrap counsel-dial'},h('div',{class:'dial'},c2.svg,h('div',{class:'dial-text'},cLab,cBig)),cSub);
   const more=h('details',{class:'more'},h('summary',{'aria-label':'Más opciones'},'⋯'),
     h('div',{class:'more-box'},
+      skipB,
       h('button',{type:'button',onclick:()=>pausePart(p)},'Ⅱ Pausa'),
       h('button',{type:'button',onclick:undo},'↶ Deshacer'),
       h('button',{type:'button',class:'danger',onclick:()=>resetPart(p)},'↺ Poner a cero')));
   more.addEventListener('click',e=>{if(e.target.closest('.more-box button'))more.open=false});
-  const clock=h('div',{class:'clock'},h('div',{class:'dial'},r.svg,h('div',{class:'dial-text'},lab,big)),sub,h('div',{class:'controls'},startB,endB,more));
+  const mainDial=h('div',{class:'dial-wrap main-dial'},h('div',{class:'dial'},r.svg,h('div',{class:'dial-text'},lab,big)),sub);
+  const clock=h('div',{class:'clock'},h('div',{class:'dials'},mainDial,COUNSEL_KINDS.includes(p.kind)?counselDial:null),h('div',{class:'controls'},startB,endB,counselB,counselEndB,more));
   // Contenido
   const body=h('div',{class:'card-body'});
   const set=k=>v=>{p[k]=v};
@@ -369,7 +412,7 @@ function openCard(m,p){
   const i=m.parts.indexOf(p),n=m.parts.slice(i+1).find(x=>!x.t.done);
   if(n)body.append(h('div',{class:'next'},h('small',{},'A continuación'),h('b',{},numbered(m,n)),who(n)?h('span',{class:'name'},who(n)):null));
   card.append(head,h('div',{class:'card-grid'},body,clock));
-  openRefs={p,big,lab,sub,arc:r.arc,startB,endB,card};
+  openRefs={p,big,lab,sub,arc:r.arc,startB,endB,card,counselB,counselEndB,skipB,counselDial,cBig,cLab,cSub,cArc:c2.arc};
   return card;
 }
 
@@ -500,37 +543,60 @@ function tick(){
   else{paceEl.textContent=fmt(-d)+' antes';paceEl.className='pace early'}
   // Filas
   for(const {p,badge} of rows.values()){
-    badge.textContent=p.t.started!=null?'● '+fmt(Math.max(0,p.min*60000-val(p.t))):p.c.started!=null?'Consejo '+fmt(val(p.c)):p.t.done?'✓ '+fmt(val(p.t)+val(p.c)):p.min+' min';
+    const pend=isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done&&!M().endedAt;
+    badge.textContent=p.t.started!=null?'● '+fmt(Math.max(0,p.min*60000-val(p.t))):p.c.started!=null?'Consejo '+fmt(val(p.c)):pend?'Consejo pendiente':p.t.done?'✓ '+fmt(val(p.t))+(p.c.done&&val(p.c)?' + '+fmt(val(p.c)):''):p.min+' min';
   }
   // Tarjeta abierta
   if(openRefs){
-    const {p,big,lab,sub,arc,startB,endB,card}=openRefs;
-    let limit,el,label;
-    if(p.c.started!=null){limit=p.counselMin*60000;el=val(p.c);label='CONSEJO'}
-    else{limit=p.min*60000;el=val(p.t);label=p.t.done?'TERMINADA':'QUEDAN'}
-    const left=limit-el,over=limit>0&&left<0&&!p.t.done;
-    if(p.t.done&&p.c.started==null){big.textContent=fmt(val(p.t));lab.textContent='TERMINADA';sub.textContent=isCounsel(p)&&p.c.done?'Consejo '+fmt(val(p.c)):''}
-    else{big.textContent=(over?'+':'')+fmt(Math.abs(left));lab.textContent=over?'EXCESO':(p.t.started==null&&el>0&&p.c.started==null?'EN PAUSA · ':'')+label;sub.textContent='Llevas '+fmt(el)+' de '+Math.round(limit/60000)+' min'}
-    arc.setAttribute('stroke-dasharray',C);
-    arc.setAttribute('stroke-dashoffset',String(over||(p.c.started!=null&&left<0)?0:C*(limit>0?Math.min(1,el/limit):0)));
-    const warn=!over&&limit>0&&left<=Math.min(60000,limit/4)&&(p.t.started!=null||p.c.started!=null);
-    card.classList.toggle('warn',warn);card.classList.toggle('over',over||(p.c.started!=null&&left<0));
-    startB.disabled=p.t.started!=null||p.c.started!=null||p.t.done;
-    startB.textContent=(!p.t.done&&val(p.t)>0&&p.t.started==null)?'▶ Continuar':'▶ Inicio';
-    endB.disabled=!(p.t.started!=null||p.c.started!=null);
-    endB.textContent=p.c.started!=null?'■ Fin del consejo':'■ Fin';
+    const o=openRefs,p=o.p;
+    const pend=isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done&&!M().endedAt;
+    const cRun=p.c.started!=null,showCounsel=isCounsel(p)&&(p.t.done||cRun);
+    // Reloj de la asignación
+    const limit=p.min*60000,el=val(p.t),left=limit-el,over=limit>0&&left<0;
+    if(p.t.done){
+      o.lab.textContent='ASIGNACIÓN';o.big.textContent=fmt(el);
+      o.sub.textContent=limit?(over?'+'+fmt(-left)+' de más':'Dentro de los '+p.min+' min'):'';
+      o.arc.setAttribute('stroke-dashoffset',String(over?0:C*Math.min(1,el/(limit||1))));
+    }else{
+      o.big.textContent=(over?'+':'')+fmt(Math.abs(left));
+      o.lab.textContent=over?'EXCESO':(p.t.started==null&&el>0?'EN PAUSA · QUEDAN':'QUEDAN');
+      o.sub.textContent='Llevas '+fmt(el)+' de '+p.min+' min';
+      o.arc.setAttribute('stroke-dashoffset',String(over?0:C*(limit>0?Math.min(1,el/limit):0)));
+    }
+    o.arc.setAttribute('stroke-dasharray',C);
+    o.card.classList.toggle('main-over',over);
+    o.card.classList.toggle('main-warn',!p.t.done&&p.t.started!=null&&!over&&limit>0&&left<=Math.min(60000,limit/4));
+    // Reloj del consejo (aparece al terminar la asignación)
+    o.card.classList.toggle('has-counsel',showCounsel);
+    if(o.counselDial){
+      o.counselDial.hidden=!showCounsel;
+      const cl=p.counselMin*60000,ce=val(p.c),cleft=cl-ce,cover=cl>0&&cleft<0;
+      o.cBig.textContent=p.c.done||pend?fmt(ce):(cover?'+':'')+fmt(Math.abs(cleft));
+      o.cLab.textContent=pend?'CONSEJO':p.c.done?'CONSEJO DADO':cover?'EXCESO CONSEJO':'CONSEJO';
+      o.cSub.textContent=pend?p.counselMin+' min previstos':p.c.done?(cover?'+'+fmt(-cleft)+' de más':'Dentro del tiempo'):'Llevas '+fmt(ce)+' de '+p.counselMin+' min';
+      o.cArc.setAttribute('stroke-dasharray',C);o.cArc.setAttribute('stroke-dashoffset',String(cover?0:C*(cl>0?Math.min(1,ce/cl):0)));
+      o.card.classList.toggle('counsel-over',cover);
+      o.card.classList.toggle('counsel-warn',cRun&&!cover&&cleft<=15000);
+    }
+    // Botones según el momento
+    o.startB.hidden=showCounsel;o.endB.hidden=showCounsel;
+    o.startB.disabled=p.t.started!=null||p.t.done;
+    o.startB.textContent=(!p.t.done&&el>0&&p.t.started==null)?'▶ Continuar':'▶ Inicio';
+    o.endB.disabled=p.t.started==null;
+    o.counselB.hidden=!pend;o.counselEndB.hidden=!cRun;o.skipB.hidden=!pend;
   }
   paintBar(m);
 }
 function paintBar(m){
-  const cur=running(m),coun=inCounsel(m),nxt=nextPart(m);
+  const cur=running(m),coun=inCounsel(m),nxt=nextPart(m),pend=pendingCounsel(m);
   const phase=$('#barPhase'),title=$('#barTitle'),time=$('#barTime'),btn=$('#barBtn');
   let action=null;
   if(m.endedAt&&!cur&&!coun){phase.textContent='REUNIÓN TERMINADA';title.textContent='Total '+fmt(val(m.total));time.textContent='';btn.hidden=true;btn.onclick=null;return}
   if(cur){const l=cur.min*60000-val(cur.t);phase.textContent='EN CURSO'+(who(cur)?' · '+who(cur):'');title.textContent=numbered(m,cur);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':l<60000?' warn':'');action=['■ Fin','end',()=>finishPart(cur)]}
   else if(coun){const l=coun.counselMin*60000-val(coun.c);phase.textContent='CONSEJO · '+who(coun);title.textContent=numbered(m,coun);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':'');action=['■ Fin del consejo','end',()=>finishCounsel(coun)]}
+  else if(pend){phase.textContent='ASIGNACIÓN TERMINADA · '+fmt(val(pend.t));title.textContent=numbered(m,pend)+(who(pend)?' · '+who(pend):'');time.textContent=fmt(pend.counselMin*60000);time.className='bar-time muted';action=['▶ Consejo','start',()=>startCounsel(pend)]}
   else if(!meetingStarted(m)){phase.textContent='ANTES DE EMPEZAR';title.textContent='Canción y oración inicial';time.textContent='';action=['▶ Empezar reunión','start',startMeeting]}
-  else if(nxt){phase.textContent=m.total.started!=null?'SIGUIENTE':'EN PAUSA';title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
+  else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
   else{phase.textContent='FIN DEL PROGRAMA';title.textContent='Total '+fmt(val(m.total));time.textContent='';action=['Finalizar reunión','end',endMeeting]}
   btn.hidden=false;btn.textContent=action[0];btn.className='bar-btn '+action[1];btn.onclick=guard(action[2]);
 }
@@ -551,8 +617,8 @@ function showSummary(){
 function showAvisos(){
   const content=h('ul',{class:'avisos'});
   const paint=()=>{content.replaceChildren();for(const x of people()){const done=avisado(x.key,x.name);content.append(h('li',{class:done?'done':''},h('div',{},h('b',{class:'red'},x.name),h('small',{},x.role)),
-    h('button',{type:'button',class:'aviso'+(done?' done':''),onclick:()=>{toggleAviso(x.key,x.name);paint()}},done?'✓ Avisado':'Avisar')))}};
-  paint();dialog('Avisos a participantes',content);
+    h('button',{type:'button',class:'aviso'+(done?' done':''),onclick:()=>{avisar(x.key,x.name);paint()}},done?'✓ Avisado':'💬 Avisar')))}};
+  paint();dialog('Avisos a participantes',h('div',{},h('p',{class:'hint'},'«Avisar» abre WhatsApp con el mensaje escrito: elige el contacto y envíalo.'),content));
 }
 async function showGuide(){
   if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla para cargar la guía de la semana?'))return;UI.locked=false;save();render()}
@@ -665,7 +731,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wa
 setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',save);
 // Al abrir, si hay una parte en marcha, se abre esa.
-{const m=M(),cur=running(m)||inCounsel(m);if(cur)UI.open=cur.id}
+{const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
 render();wake();
 if(UI.migrated)toast('Tu preparación se ha traído de la versión anterior.');
 // Sin conexión y actualizaciones seguras (nunca durante una reunión)

@@ -169,3 +169,9 @@ Ejecuta `python3 nueva-version.py`. Cambia el número de versión en todos los a
 
 ## Comprobado antes de entregar
 Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de la página y fin de semana) con la v45 y con la v46, y los tiempos y datos guardados coinciden. También se ha comprobado que los datos de la v45 se abren sin cambios. La interfaz se ha revisado en tamaño iPad (vertical y horizontal) e iPhone, sin errores. Antes del miércoles, conviene probarla en Safari real y con el Apple Pencil.
+
+
+## Novedades v63
+- Consejo en dos pasos: «Fin» para la asignación, «▶ Consejo» abre un segundo reloj, «Fin del consejo» pasa a la siguiente. «⋯ → Pasar sin consejo».
+- «Avisar» abre WhatsApp con el mensaje ya escrito y marca «✓ Avisado».
+- La canción intermedia se muestra antes de «Nuestra vida cristiana».

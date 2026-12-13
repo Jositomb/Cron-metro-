@@ -99,12 +99,9 @@ main{max-width:980px;margin:0 auto;padding:10px max(14px,env(safe-area-inset-lef
 .clock-ring circle{fill:none;stroke-width:5}
 .clock-ring .track{stroke:#00000010}
 .clock-ring .arc{stroke:var(--tone,var(--opening));stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .3s}
-.card.warn .clock-ring .arc{stroke:var(--amber)}
-.card.over .clock-ring .arc{stroke:var(--red)}
 .dial-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .clock-label{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
 .clock-big{font-size:54px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
-.card.warn .clock-big{color:var(--amber)}.card.over .clock-big{color:var(--red)}
 .clock-sub{margin:0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .controls{display:flex;gap:10px;width:100%;align-items:center}
 .btn{flex:1;min-height:58px;border-radius:29px;border:1px solid var(--line-2);background:transparent;font-weight:700;font-size:18px}
@@ -218,3 +215,23 @@ body.locked .name.empty{display:none}
   #lockBtn{min-width:46px}
 }
 @media (max-width:360px){.tabs button{padding:8px 7px;font-size:13px}}
+
+/* ---------- Dos relojes: asignación y consejo ---------- */
+.dials{display:flex;gap:14px;align-items:flex-start;justify-content:center;width:100%}
+.dial-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dial-wrap[hidden]{display:none}
+.card.main-warn .main-dial .arc{stroke:var(--amber)}.card.main-warn .main-dial .clock-big{color:var(--amber)}
+.card.main-over .main-dial .arc{stroke:var(--red)}.card.main-over .main-dial .clock-big{color:var(--red)}
+.counsel-dial .arc{stroke:var(--amber)}
+.card.counsel-warn .counsel-dial .clock-big{color:var(--amber)}
+.card.counsel-over .counsel-dial .arc{stroke:var(--red)}.card.counsel-over .counsel-dial .clock-big{color:var(--red)}
+/* Con consejo, los dos relojes caben uno al lado del otro */
+.card.has-counsel .dial{width:136px;height:136px}
+.card.has-counsel .clock-big{font-size:36px}
+.card.has-counsel .clock-label{font-size:10px;letter-spacing:.1em}
+.card.has-counsel .clock-sub{font-size:13px;text-align:center;max-width:140px}
+.card.has-counsel .main-dial{opacity:.85}
+.counsel-dial .dial{background:#fdf6e6;border-radius:50%}
+.btn[hidden],.more-box button[hidden]{display:none}
+.counsel-b{flex:1 1 auto}
+@media (max-width:560px){.card.has-counsel .dial{width:130px;height:130px}.card.has-counsel .clock-big{font-size:34px}}
