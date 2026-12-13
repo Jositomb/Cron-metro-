@@ -31,3 +31,10 @@ Enviar al otro dispositivo · Recibir del otro dispositivo · Guardar copia · D
 - **Historial:** se guarda solo al pulsar «Finalizar reunión». En 👥 Hermanos puedes ordenar por «más tiempo sin parte».
 - **La Atalaya:** en Fin de semana se carga sola la de esa semana (tema y canciones). Con «📖 La Atalaya» puedes elegir otra semana.
 - **Avisos pendientes:** al abrir, un recuadro verde te dice a quién falta avisar. En «Próxima semana» puedes avisar también al discursante.
+
+## Novedades v69 (pensada para usarla cada 8 semanas)
+- **Programa de la congregación (☰ → 📄):** elige el PDF que te envían. La app reconoce todas las semanas con sus nombres, canciones y oraciones. Elige «Yo soy» y te dirá cuándo es tu próxima presidencia.
+- **Al abrirla, ya está la semana correcta:** si lo guardado es de una semana pasada, prepara sola la actual (con el programa, o con la guía si no hay programa). El fin de semana también se renueva solo.
+- **Tarjeta «Preparación»:** Programa · Nombres · Avisos · Anuncios. Toca el paso que falta y te lleva a él. Cuando todo está hecho: «✓ Todo listo».
+- **Vista de reunión:** al pulsar «Empezar reunión» solo ves la parte actual con el reloj grande. «☰ Ver programa» muestra todo; «Volver a la vista de reunión» lo recupera.
+- El historial ya no aparece bajo cada nombre: está en ☰ → 👥 Teléfonos e historial.

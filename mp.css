@@ -357,3 +357,40 @@ html,body{background:
 .row .row-main .name{flex:none;font-size:16px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
 .row .row-main .name.empty:empty{display:none}
 .row .badge{align-self:center}
+
+/* ---------- Tarjeta de preparación ---------- */
+.prep{margin:6px 0 12px;padding:14px;border-radius:18px;background:#fff;box-shadow:0 6px 20px #4d3d2414;position:relative;overflow:hidden}
+.prep::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--treasures),var(--teaching) 50%,var(--living))}
+.prep-title{margin:2px 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.prep-mine{margin:2px 0 8px;font-weight:700;color:#7a5512}
+.prep-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.prep-step{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 10px;border-radius:14px;border:1.5px dashed #d9ccb4;background:#fffaf0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.prep-step.ok{border:1.5px solid #b9dcc7;background:#eef7f1}
+.prep-dot{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#efe5d2;color:#7a6440}
+.prep-step.ok .prep-dot{background:#2c654a;color:#fff}
+.prep-text{display:flex;flex-direction:column;min-width:0}
+.prep-text b{font-size:15px}
+.prep-text small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prep.done{padding:10px 14px}
+.prep-ok{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.prep-ok b{color:#2c654a}
+@media (max-width:700px){.prep-steps{grid-template-columns:1fr 1fr}}
+
+/* ---------- Vista de reunión (atril) ---------- */
+.atril-top{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.atril-prog{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.atril-next{margin:14px 4px;font-size:17px;color:var(--muted)}
+.atril-next b{color:#1f2d2a}
+.atril-end{padding:30px;text-align:center;font-size:20px;background:#fff;border-radius:18px;box-shadow:0 6px 20px #4d3d2414}
+.atril-back{display:block;width:100%;margin:4px 0 10px;padding:12px;border-radius:14px;border:0;background:#2c654a;color:#fff;font:inherit;font-weight:700}
+body.atril-on .card .dial{width:250px;height:250px}
+body.atril-on .card .clock-big{font-size:62px}
+body.atril-on .card.has-counsel .dial{width:170px;height:170px}
+body.atril-on .card.has-counsel .clock-big{font-size:44px}
+@media (max-width:560px){body.atril-on .card .dial{width:220px;height:220px}body.atril-on .card .clock-big{font-size:54px}body.atril-on .card.has-counsel .dial{width:140px;height:140px}body.atril-on .card.has-counsel .clock-big{font-size:36px}}
+
+/* ---------- Programa ---------- */
+.prog-preview .guide-preview{max-height:38vh;overflow:auto}
+.prog-preview li.mine{background:#fff3d6;border-radius:8px}
+.paste summary{cursor:pointer;color:var(--muted);margin:8px 0}
+.paste textarea{width:100%;margin-bottom:6px}

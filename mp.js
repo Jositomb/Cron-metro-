@@ -3,8 +3,8 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='68';
-const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial'};
+const VERSION='69';
+const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial',programa:'mp2-programa',yo:'mp2-yo'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
 /* ===================== utilidades ===================== */
@@ -147,15 +147,29 @@ function save(){
     localStorage.setItem(KEYS.ui,JSON.stringify({view:UI.view,locked:UI.locked}));
     localStorage.setItem(KEYS.hermanos,JSON.stringify(H));
     localStorage.setItem(KEYS.historial,JSON.stringify(HIST));
+    localStorage.setItem(KEYS.programa,JSON.stringify(PROG));
+    localStorage.setItem(KEYS.yo,YO);
     saveOK=true;
   }catch(e){saveOK=false}
   $('#saveWarn').hidden=saveOK;
 }
-let S,F,UI,H=[],HIST=[];
+let S,F,UI,H=[],HIST=[],PROG={weeks:{},imported:''},YO='';
+// Programa de la congregación guardado (semanas con nombres), validado al leerlo.
+function cleanProg(d){
+  const out={weeks:{},imported:typeof d?.imported==='string'?d.imported.slice(0,40):''};
+  for(const [k,w] of Object.entries(d?.weeks||{})){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!w||!Array.isArray(w.parts))continue;
+    const S1=v=>str(v,150);
+    out.weeks[k]={week:k,label:S1(w.label),note:S1(w.note),chairman:S1(w.chairman),openingSong:S1(w.openingSong),openingPrayer:S1(w.openingPrayer),middleSong:S1(w.middleSong),closingSong:S1(w.closingSong),closingPrayer:S1(w.closingPrayer),
+      parts:w.parts.slice(0,30).map(p=>({n:Number(p.n)||0,kind:S1(p.kind),section:S1(p.section),title:S1(p.title),min:Math.max(0,Math.min(180,Number(p.min)||0)),person:S1(p.person),companion:S1(p.companion),reader:S1(p.reader),detail:str(p.detail,2000),lesson:S1(p.lesson)}))};
+  }
+  return out;
+}
 const cleanH=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'&&x.name.trim()).map(x=>({name:str(x.name,120).trim(),phone:str(x.phone,40).trim()})).slice(0,1000):[];
 const cleanHist=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')).map(x=>({d:x.d,name:str(x.name,120),role:str(x.role,40),title:str(x.title,150),mk:str(x.mk,40)})).slice(-4000):[];
 (function load(){
-  H=cleanH(read(KEYS.hermanos));HIST=cleanHist(read(KEYS.historial));
+  H=cleanH(read(KEYS.hermanos));HIST=cleanHist(read(KEYS.historial));PROG=cleanProg(read(KEYS.programa));
+  try{YO=str(localStorage.getItem(KEYS.yo),120)}catch(e){YO=''}
   const s=read(KEYS.semana),f=read(KEYS.finde);
   if(!s&&!f){const m=migrateOld();S=cleanSemana(m.semana);F=cleanFinde(m.finde);UI={view:'semana',locked:false,migrated:!!(m.semana||m.finde)}}
   else{S=cleanSemana(s);F=cleanFinde(f);const u=read(KEYS.ui)||{};UI={view:u.view==='finde'?'finde':'semana',locked:!!u.locked}}
@@ -164,7 +178,7 @@ const cleanHist=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'&&/^\
 const M=()=>UI.view==='finde'?F:S;
 
 /* ===================== hermanos, teléfonos e historial ===================== */
-const norm=n=>(n||'').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+const norm=n=>(n||'').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\./g,'').replace(/\s+/g,' ').trim();
 const hermano=name=>H.find(x=>norm(x.name)===norm(name));
 function addHermano(name,phone){
   name=(name||'').trim();if(!name)return null;
@@ -251,7 +265,7 @@ function startMeeting(){
   remember(m);
   if(!val(m.total)&&!m.leadIn)m.leadIn=LEAD_IN_MIN;
   m.total.started=now();m.endedAt=null;
-  UI.locked=true;save();render();wake();
+  UI.locked=true;UI.showAll=false;save();render();wake();scrollTo(0,0);
   toast('Reunión en marcha. Pulsa Inicio cuando empiece la primera parte.');
 }
 function startPart(p){
@@ -295,7 +309,7 @@ function resetTimes(){
 function newMeeting(){
   if(!confirm('¿Preparar una reunión nueva? Se borran nombres, notas, cuadernos, avisos y tiempos de '+(UI.view==='finde'?'fin de semana':'entre semana')+'.'))return;
   {const m=M();if(meetingStarted(m)&&!m.endedAt)recordHistory(m)}
-  if(UI.view==='finde'){const nx=F.next||{};F=defaultFinde();if(nx.theme||nx.speaker){Object.assign(F.parts[0],{theme:nx.theme||'',person:nx.speaker||''});F.next.congregation='';F.parts[0].notes=nx.congregation?'Congregación: '+nx.congregation:''}}
+  if(UI.view==='finde')freshFinde();
   else S=defaultSemana();
   UI.open=null;UI.locked=false;save();render();if(UI.view==='finde')autoWT();toast(UI.view==='finde'&&F.parts[0].person?'Reunión nueva preparada. El próximo discurso ya es el de esta semana.':'Reunión nueva preparada.');
 }
@@ -391,13 +405,16 @@ function render(){
   $('#avisosBtn').hidden=!pl.length;
   $('#weekLabel').textContent=UI.view==='semana'?(S.label||(S.week?'Semana del '+S.week:'Sin guía cargada')):'Fin de semana';
   const main=$('#program');main.replaceChildren();rows.clear();openRefs=null;
-  const rem=pendingBanner();if(rem)main.append(rem);
+  document.body.classList.remove('atril-on');
+  const prep=prepCard();if(prep)main.append(prep);
   main.append(meetingCard(m));
-  let group=null;
+  let group=null;const shown=new Set();
+  if(atril()){renderAtril(main,m);tick();return}
+  if(UI.showAll&&meetingStarted(m)&&!m.endedAt)main.prepend(h('button',{type:'button',class:'atril-back',onclick:()=>{UI.showAll=false;render();scrollTo(0,0)}},'⤢ Volver a la vista de reunión'));
   for(const p of m.parts){
     // Canción intermedia: al terminar «Seamos mejores maestros», antes de «Nuestra vida cristiana».
     if(UI.view==='semana'&&p===firstLiving(m)&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.middleSong));
-    if(UI.view==='semana'&&p.group&&p.group!==group){group=p.group;const g=GROUPS[p.group]||{name:p.group,tone:'living'};main.append(h('h2',{class:'group tone-'+g.tone},g.name))}
+    if(UI.view==='semana'&&p.group&&p.group!==group){group=p.group;if(!shown.has(group)){shown.add(group);const g=GROUPS[p.group]||{name:p.group,tone:'living'};main.append(h('h2',{class:'group tone-'+g.tone},g.name))}}
     if(UI.view==='semana'&&!p.group&&group&&p.kind==='conclusion')group=null;
     main.append(UI.open===p.id?openCard(m,p):row(m,p));
     if(UI.view==='finde'&&p.kind==='talk'&&UI.open!==p.id){const nb=nextTalkBox(false);if(nb)main.append(nb)}
@@ -432,8 +449,6 @@ function field(label,value,onInput,opts={}){
   let hint=null;
   if(opts.name){
     input.setAttribute('list','dl-hermanos');input.setAttribute('autocapitalize','words');
-    hint=h('span',{class:'last-hint'},lastText(value));
-    input.addEventListener('input',()=>{hint.textContent=lastText(input.value)});
     input.addEventListener('change',()=>{const v=input.value.trim();if(v&&v.length>2&&!hermano(v)){addHermano(v);save();nameList()}});
   }
   input.addEventListener('change',()=>{if(opts.rerender)softRender()});
@@ -486,6 +501,175 @@ function pendingBanner(){
     h('button',{type:'button',class:'mini',onclick:showAvisos},'Avisar'),
     h('button',{type:'button',class:'x','aria-label':'Ocultar',onclick:()=>{UI.dismissPending=UI.view;render()}},'✕'));
 }
+/* ===================== programa de la congregación ===================== */
+const progWeek=w=>PROG.weeks[w]||null;
+const curStart=()=>{const [y,m,d]=mondayISO().split('-').map(Number);return new Date(y,m-1,d).getTime()};
+const hasNames=m=>!!(m.meeting.chairman||m.parts.some(p=>p.person));
+// Construye la semana con el programa (estructura real de la congregación) y añade de la guía de jw.org
+// el texto de cada parte y los enlaces de las lecciones cuando están disponibles.
+function weekFromProgram(w,g){
+  const gp=(g&&Array.isArray(g.parts))?g.parts:[],used=new Set();
+  const match=p=>{
+    const t=norm(p.title).slice(0,14);
+    let i=gp.findIndex((x,j)=>!used.has(j)&&norm(x.title).slice(0,14)===t);
+    if(i<0&&['opening','conclusion','pearls','reading','study','treasure'].includes(p.kind))i=gp.findIndex((x,j)=>!used.has(j)&&x.kind===p.kind);
+    if(i>=0){used.add(i);return gp[i]}return null;
+  };
+  const parts=w.parts.map(p=>{
+    const kind=p.kind==='student'&&/an[aá]lisis con el auditorio/i.test(p.detail)?'living':p.kind;
+    const x=match(p)||{};
+    return part({title:p.title,min:p.min,group:['opening','conclusion'].includes(kind)?'':p.section,kind,
+      person:['opening','conclusion'].includes(kind)?'':p.person,companion:p.companion,reader:p.reader,
+      guideText:x.guideText||p.detail||'',guideUrl:x.guideUrl||'',lesson:x.lesson||p.lesson||'',lessonUrl:x.lessonUrl||'',counselMin:1});
+  });
+  if(!parts.some(p=>p.kind==='opening'))parts.unshift(part({title:'Palabras de introducción',min:1,kind:'opening'}));
+  if(!parts.some(p=>p.kind==='conclusion'))parts.push(part({title:'Palabras de conclusión',min:3,kind:'conclusion'}));
+  return {...defaultSemana(),week:w.week,label:w.label+(w.note?' · '+w.note:''),parts,
+    meeting:{chairman:w.chairman,openingSong:w.openingSong,openingPrayer:w.openingPrayer,middleSong:w.middleSong,closingSong:w.closingSong,closingPrayer:w.closingPrayer}};
+}
+async function fetchGuide(week){try{const r=await fetch('guide-'+week+'.json',{cache:'no-store'});if(!r.ok)return null;const g=await r.json();return g&&g.schema===1&&Array.isArray(g.parts)?g:null}catch(e){return null}}
+async function loadProgramWeek(week,quiet){
+  const w=progWeek(week);if(!w)return false;
+  const g=await fetchGuide(week);
+  if(meetingStarted(S)&&!S.endedAt)recordHistory(S);
+  // Se conservan las notas de la conclusión si ya eran de esta semana.
+  const keep=S.week===week?S.parts.find(p=>p.kind==='conclusion'):null;
+  S=weekFromProgram(w,g);
+  if(keep){const c=S.parts.find(p=>p.kind==='conclusion');for(const k of ['review','nextMeeting','announcements','notes'])c[k]=keep[k]}
+  UI.open=null;save();render();if(!quiet)toast('Semana cargada con los nombres del programa.');
+  return true;
+}
+// Al abrir la app: si lo guardado es de una semana pasada, prepara la semana actual sola.
+let ensuring=false;
+async function ensureWeek(){
+  if(ensuring)return;ensuring=true;
+  try{
+    const cur=mondayISO(),start=curStart();
+    const sIdle=!meetingStarted(S)||!!S.endedAt;
+    const sStale=(S.week&&S.week<cur)||(!S.week&&S.endedAt&&S.endedAt<start);
+    if(sIdle&&sStale){
+      if(progWeek(cur)){await loadProgramWeek(cur,true);toast('Semana nueva preparada con el programa.')}
+      else{
+        const g=await fetchGuide(cur);
+        if(g){applyGuide(g,false,true);toast('Semana nueva: guía cargada.')}
+        else{S=defaultSemana();save();render();toast('Semana nueva. Carga la guía cuando esté publicada.')}
+      }
+    }else if(!meetingStarted(S)&&progWeek(S.week||cur)&&(!S.week||S.week>=cur)&&!hasNames(S)){
+      await loadProgramWeek(S.week||cur,true);
+    }
+    const fIdle=!meetingStarted(F)||!!F.endedAt;
+    const fStale=(F.wtWeek&&F.wtWeek<cur)||(!F.wtWeek&&F.endedAt&&F.endedAt<start);
+    if(fIdle&&fStale){freshFinde();save();if(UI.view==='finde')render()}
+    await autoWT();
+  }finally{ensuring=false}
+}
+function nextPresidency(){
+  if(!YO)return null;const cur=mondayISO(),me=norm(YO);
+  return Object.values(PROG.weeks).filter(w=>w.week>=cur&&norm(w.chairman)===me).sort((a,b)=>a.week<b.week?-1:1)[0]||null;
+}
+function showPrograma(){
+  if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla?'))return;UI.locked=false;save();render()}
+  const weeks=Object.values(PROG.weeks).sort((a,b)=>a.week<b.week?-1:1);
+  const status=h('p',{class:'hint'},weeks.length?'Guardado: '+weeks.length+' semanas, del '+weeks[0].label.split(' · ')[0]+' al '+weeks[weeks.length-1].label.split(' · ')[0]+'.':'Elige el PDF del programa que te envían (o pega el texto). La app reconoce cada semana con sus nombres.');
+  const file=h('input',{type:'file',accept:'application/pdf,.pdf,text/plain,.txt',hidden:true});
+  const pick=h('button',{type:'button',class:'btn start'},'📄 Elegir el PDF del programa');
+  const paste=h('textarea',{class:'select',rows:4,placeholder:'…o pega aquí el texto del programa'});
+  const read=h('button',{type:'button',class:'mini'},'Leer el texto pegado');
+  const preview=h('div',{class:'prog-preview'});
+  const meSel=h('select',{class:'select'});
+  const saveB=h('button',{type:'button',class:'btn start',disabled:true},'Guardar programa');
+  let found=null;
+  const paintMe=list=>{
+    const chairs=[...new Set(list.map(w=>w.chairman).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+    meSel.replaceChildren(h('option',{value:''},'— Elige tu nombre (opcional) —'),...chairs.map(c=>h('option',{value:c},c)));
+    const mine=chairs.find(c=>norm(c)===norm(YO));if(mine)meSel.value=mine;
+  };
+  const show=(list,isNew)=>{
+    preview.replaceChildren(h('ul',{class:'guide-preview'},...list.map(w=>h('li',{class:norm(w.chairman)&&norm(w.chairman)===norm(meSel.value||YO)?'mine':''},h('b',{},w.label.split(' · ')[0]),' · ',w.chairman?h('span',{class:'red'},w.chairman):h('i',{},'sin nombres')))));
+    if(isNew)saveB.disabled=false;
+  };
+  async function parse(textP){
+    status.textContent='Leyendo…';saveB.disabled=true;
+    try{
+      const text=await textP;const w=parseProgram(text);const list=Object.values(w).sort((a,b)=>a.week<b.week?-1:1);
+      if(!list.length)throw Error('No he reconocido ninguna semana. ¿Es el programa de Vida y Ministerio?');
+      found=w;status.textContent='Reconocidas '+list.length+' semanas. Revisa y pulsa «Guardar programa».';paintMe(list);show(list,true);
+    }catch(e){status.textContent=e.message||'No se pudo leer el archivo.'}
+  }
+  pick.onclick=()=>file.click();
+  file.onchange=()=>{const f=file.files[0];if(!f)return;if(f.size>15e6)return status.textContent='El archivo es demasiado grande.';parse(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)?pdfToText(f):f.text())};
+  read.onclick=()=>{if(paste.value.trim())parse(Promise.resolve(paste.value))};
+  meSel.onchange=()=>show(found?Object.values(found).sort((a,b)=>a.week<b.week?-1:1):weeks,false);
+  paintMe(weeks);if(weeks.length)show(weeks,false);
+  meSel.addEventListener('change',()=>{YO=meSel.value;save();render()});
+  const d=dialog('📄 Programa de la congregación',h('div',{},status,pick,file,preview,h('label',{class:'field'},h('small',{},'Yo soy'),meSel),h('details',{class:'paste'},h('summary',{},'Pegar el texto'),paste,read)),[saveB]);
+  saveB.onclick=async()=>{
+    if(!found)return;
+    PROG={weeks:{...PROG.weeks,...found},imported:new Date().toISOString()};YO=meSel.value||YO;
+    // Quita semanas muy antiguas (más de 6 meses).
+    const old=new Date();old.setMonth(old.getMonth()-6);const lim=progISOlocal(old);
+    for(const k of Object.keys(PROG.weeks))if(k<lim)delete PROG.weeks[k];
+    let n=0;for(const w of Object.values(found)){for(const nm of [w.chairman,w.openingPrayer,w.closingPrayer,...w.parts.flatMap(p=>[p.person,p.companion,p.reader])])if(nm&&nm.length>2&&!hermano(nm)){addHermano(nm);n++}}
+    save();nameList();d.close();
+    const cur=mondayISO(),target=S.week&&S.week>=cur?S.week:cur;
+    if(progWeek(target)&&(!meetingStarted(S)||S.endedAt))await loadProgramWeek(target,true);
+    render();toast('Programa guardado: '+Object.keys(found).length+' semanas.'+(progWeek(target)?' Esta semana ya tiene los nombres.':''));
+  };
+}
+const progISOlocal=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+
+/* ===================== tarjeta de preparación ===================== */
+function openPart(p){UI.open=p.id;render();scrollToOpen()}
+function focusMeeting(){UI.open=null;render();requestAnimationFrame(()=>{const i=[...document.querySelectorAll('.meeting input')].find(x=>!x.value)||document.querySelector('.meeting input');if(i){i.scrollIntoView({block:'center'});i.focus()}})}
+function prepSteps(){
+  const pl=people(),pend=pl.filter(x=>!avisado(x.key,x.name));
+  if(UI.view==='semana'){
+    const missingP=S.parts.filter(p=>!['opening','conclusion'].includes(p.kind)&&!p.person);
+    const missingM=['chairman','openingPrayer','closingPrayer'].filter(k=>!S.meeting[k]);
+    const c=S.parts.find(p=>p.kind==='conclusion');
+    const loaded=!!S.week&&S.parts.some(p=>p.guideText||p.title!=='Discurso de Tesoros'&&p.kind==='treasure');
+    return [
+      {label:'Programa',done:loaded,sub:loaded?(S.label||'').split(' · ')[0]:'Cargar',go:showGuide},
+      {label:'Nombres',done:!missingP.length&&!missingM.length,sub:missingP.length+missingM.length?'Faltan '+(missingP.length+missingM.length):'Completos',go:()=>missingM.length?focusMeeting():missingP.length?openPart(missingP[0]):focusMeeting()},
+      {label:'Avisos',done:pl.length>0&&!pend.length,sub:pl.length?(pend.length?pend.length+' por avisar':'Todos'):'—',go:showAvisos},
+      {label:'Anuncios',done:!!(c&&(c.review||c.nextMeeting||c.announcements)),sub:'Conclusión',go:()=>c&&openPart(c)}];
+  }
+  const talk=F.parts[0],wt=F.parts[1];
+  const missing=[!F.meeting.chairman,!talk.person,!wt.person,!wt.reader].filter(Boolean).length;
+  return [
+    {label:'La Atalaya',done:!!wt.theme,sub:wt.theme?'Cargada':'Cargar',go:showWT},
+    {label:'Nombres',done:!missing,sub:missing?'Faltan '+missing:'Completos',go:()=>!F.meeting.chairman?focusMeeting():openPart(!talk.person?talk:wt)},
+    {label:'Avisos',done:pl.length>0&&!pend.length,sub:pl.length?(pend.length?pend.length+' por avisar':'Todos'):'—',go:showAvisos},
+    {label:'Próximo discurso',done:!!F.next?.speaker,sub:F.next?.speaker?'Anotado':'Anotar',go:()=>openPart(talk)}];
+}
+function prepCard(){
+  const m=M();if(meetingStarted(m)||m.endedAt)return null;
+  const steps=prepSteps(),all=steps.every(s=>s.done),np=nextPresidency();
+  const mineLine=np?h('p',{class:'prep-mine'},np.week===mondayISO()?'🎤 Esta semana presides tú':'🎤 Tu próxima presidencia: '+np.label.split(' · ')[0]):null;
+  if(all)return h('section',{class:'prep done'},mineLine,h('div',{class:'prep-ok'},h('b',{},'✓ Todo listo para la reunión'),UI.locked?null:h('button',{type:'button',class:'mini',onclick:()=>lock(true)},'🔒 Bloquear')));
+  return h('section',{class:'prep'},mineLine,h('h2',{class:'prep-title'},'Preparación'),
+    h('div',{class:'prep-steps'},...steps.map((s,i)=>h('button',{type:'button',class:'prep-step'+(s.done?' ok':''),onclick:()=>{if(UI.locked){lock(false)}s.go()}},
+      h('span',{class:'prep-dot'},s.done?'✓':String(i+1)),h('span',{class:'prep-text'},h('b',{},s.label),h('small',{},s.sub))))));
+}
+
+/* ===================== vista de reunión (atril) ===================== */
+const atril=()=>{const m=M();return meetingStarted(m)&&m.total.started!=null&&!m.endedAt&&!UI.showAll};
+function renderAtril(main,m){
+  document.body.classList.add('atril-on');
+  const cur=running(m)||inCounsel(m)||pendingCounsel(m)||m.parts.find(p=>p.id===UI.open&&!p.t.done)||nextPart(m);
+  if(cur)UI.open=cur.id;
+  const i=cur?m.parts.indexOf(cur):m.parts.length,doneN=m.parts.filter(p=>p.t.done).length;
+  main.append(h('div',{class:'atril-top'},h('span',{class:'atril-prog'},'Parte '+Math.min(doneN+1,m.parts.length)+' de '+m.parts.length),
+    h('button',{type:'button',class:'mini',onclick:()=>{UI.showAll=true;render()}},'☰ Ver programa')));
+  if(!cur){main.append(h('section',{class:'atril-end'},h('p',{},'Todas las partes terminadas.'),m===S&&S.meeting.closingSong?h('p',{class:'song-line'},'♫ Canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')):null));return}
+  if(m===S&&cur===firstLiving(m)&&S.meeting.middleSong&&!cur.t.done&&cur.t.started==null&&!val(cur.t))main.append(h('p',{class:'song-line'},'♫ Antes: canción '+S.meeting.middleSong));
+  if(m===F&&cur.kind==='wt'&&!val(cur.t)&&cur.t.started==null){const nb=nextTalkBox(false);if(nb)main.append(nb)}
+  main.append(openCard(m,cur));
+  const nx=m.parts.slice(i+1).find(p=>!p.t.done);
+  // La tarjeta ya dice qué viene después; al final, se recuerda la canción y la oración.
+  if(!nx&&m===S&&S.meeting.closingSong)main.append(h('p',{class:'atril-next'},'Después: canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' y oración ('+S.meeting.closingPrayer+')':'')));
+}
+
 function ring(cls){
   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('class',cls);svg.setAttribute('aria-hidden','true');
   const a=document.createElementNS(NS,'circle'),b=document.createElementNS(NS,'circle');
@@ -740,6 +924,7 @@ function paintBar(m){
 }
 let lastTap=0;
 function guard(fn){return()=>{const t=now();if(t-lastTap<900)return;lastTap=t;fn()}}
+function freshFinde(){const nx=F.next||{};F=defaultFinde();if(nx.theme||nx.speaker){Object.assign(F.parts[0],{theme:nx.theme||'',person:nx.speaker||''});F.next.congregation='';F.parts[0].notes=nx.congregation?'Congregación: '+nx.congregation:''}}
 function scrollToOpen(){requestAnimationFrame(()=>{const c=$('#open');if(!c)return;const top=c.getBoundingClientRect().top+scrollY-$('#top').offsetHeight-10;scrollTo({top:Math.max(0,top),behavior:'auto'})})}
 
 /* ===================== diálogos ===================== */
@@ -759,37 +944,40 @@ function showAvisos(){
   paint();const dd=dialog('Avisos a participantes',h('div',{},h('p',{class:'hint'},'«Avisar» abre WhatsApp con el mensaje escrito: elige el contacto y envíalo.'),content));dd.addEventListener('close',()=>render());
 }
 async function showGuide(){
-  if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla para cargar la guía de la semana?'))return;UI.locked=false;save();render()}
+  if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla para cargar la semana?'))return;UI.locked=false;save();render()}
   const status=h('p',{class:'hint'},'Buscando semanas…'),select=h('select',{class:'select'}),preview=h('ul',{class:'guide-preview'});
-  const keep=h('input',{type:'checkbox',checked:true});
+  const keep=h('input',{type:'checkbox',checked:true}),keepL=h('label',{class:'check'},keep,' Conservar los nombres ya escritos');
   const apply=h('button',{type:'button',class:'btn start',disabled:true},'Cargar esta semana');
-  const d=dialog('📖 Guía de la semana',h('div',{},status,select,preview,h('label',{class:'check'},keep,' Conservar los nombres ya escritos')),[apply]);
-  let data=null;
+  const progB=h('button',{type:'button',class:'mini',onclick:()=>{d.close();showPrograma()}},Object.keys(PROG.weeks).length?'📄 Cambiar el programa de la congregación':'📄 Cargar el programa de la congregación (con nombres)');
+  const d=dialog('📖 Semana',h('div',{},status,select,preview,keepL,h('div',{class:'h-tools'},progB)),[apply]);
+  let data=null,fromProg=false;
   async function load(week){
     data=null;apply.disabled=true;preview.replaceChildren();status.textContent='Cargando…';
-    try{const r=await fetch('guide-'+week+'.json',{cache:'no-store'});if(!r.ok)throw Error('No se pudo descargar. La primera vez necesitas conexión.');
-      const g=await r.json();if(g.schema!==1||!Array.isArray(g.parts)||g.parts.length<6)throw Error('La guía no tiene un formato válido.');
+    const pw=progWeek(week);fromProg=!!pw;keepL.hidden=fromProg;
+    if(pw){
+      for(const p of pw.parts)preview.append(h('li',{},p.title+' · '+p.min+' min'+(p.kind==='opening'||p.kind==='conclusion'?(pw.chairman?' · '+pw.chairman:''):p.person?' · '+p.person:'')));
+      status.textContent='Del programa de la congregación, con los nombres. Canciones '+[pw.openingSong,pw.middleSong,pw.closingSong].filter(Boolean).join(' · ');apply.disabled=false;return;
+    }
+    try{const g=await fetchGuide(week);if(!g||g.parts.length<6)throw Error('No se pudo descargar. La primera vez necesitas conexión.');
       data=g;for(const p of g.parts)preview.append(h('li',{},p.title+' · '+p.min+' min'));
-      status.textContent='Canciones '+[g.meeting?.openingSong,g.meeting?.middleSong,g.meeting?.closingSong].filter(Boolean).join(' · ');apply.disabled=false}
+      status.textContent='Guía de jw.org (sin nombres). Canciones '+[g.meeting?.openingSong,g.meeting?.middleSong,g.meeting?.closingSong].filter(Boolean).join(' · ');apply.disabled=false}
     catch(e){status.textContent=e.message}
   }
-  try{
-    const r=await fetch('guide-index.json',{cache:'no-store'});if(!r.ok)throw Error('Todavía no hay guía publicada.');
-    const idx=await r.json();const weeks=(idx.weeks||[]).filter(w=>/^\d{4}-\d{2}-\d{2}$/.test(w.week));
-    if(!weeks.length)throw Error('Aún no hay semanas publicadas. Revisa Actions en GitHub.');
-    for(const w of weeks)select.append(h('option',{value:w.week},w.label||w.week));
-    const t=new Date(),mon=new Date(t.getFullYear(),t.getMonth(),t.getDate()-(t.getDay()+6)%7);
-    const local=[mon.getFullYear(),String(mon.getMonth()+1).padStart(2,'0'),String(mon.getDate()).padStart(2,'0')].join('-');
-    select.value=weeks.some(w=>w.week===local)?local:weeks[0].week;
-    select.onchange=()=>load(select.value);await load(select.value);
-  }catch(e){status.textContent=e.message}
-  apply.onclick=()=>{
-    if(!data)return;
-    if(meetingStarted(S)&&!confirm('Esta reunión tiene tiempos. ¿Ponerlos a cero y cargar la guía?'))return;
-    applyGuide(data,keep.checked);d.close();
+  const opts=new Map();
+  try{const r=await fetch('guide-index.json',{cache:'no-store'});if(r.ok){const idx=await r.json();for(const w of (idx.weeks||[]))if(/^\d{4}-\d{2}-\d{2}$/.test(w.week))opts.set(w.week,w.label||w.week)}}catch(e){}
+  for(const w of Object.values(PROG.weeks))opts.set(w.week,w.label.split(' · ')[0]+' · con nombres');
+  const list=[...opts.entries()].sort((a,b)=>a[0]<b[0]?-1:1);
+  if(!list.length){status.textContent='Aún no hay semanas: carga el programa de la congregación o revisa Actions en GitHub.';return}
+  for(const [w,l] of list)select.append(h('option',{value:w},l));
+  const cur=mondayISO();select.value=opts.has(S.week)&&S.week>=cur?S.week:opts.has(cur)?cur:(list.find(x=>x[0]>=cur)||list[list.length-1])[0];
+  select.onchange=()=>load(select.value);await load(select.value);
+  apply.onclick=async()=>{
+    if(meetingStarted(S)&&!S.endedAt&&!confirm('Esta reunión tiene tiempos. ¿Ponerlos a cero y cargar la semana?'))return;
+    if(fromProg){await loadProgramWeek(select.value);d.close();return}
+    if(!data)return;applyGuide(data,keep.checked);d.close();
   };
 }
-function applyGuide(g,keepNames){
+function applyGuide(g,keepNames,quiet){
   if(meetingStarted(S)&&!S.endedAt)recordHistory(S);
   const slot=parts=>{const c={};return parts.map(p=>{const k=['student','studentTalk'].includes(p.kind)?'teaching':p.kind;const n=c[k]||0;c[k]=n+1;return k+':'+n})};
   const oldSlots=slot(S.parts),old=new Map(S.parts.map((p,i)=>[oldSlots[i],p])),newSlots=slot(g.parts);
@@ -806,13 +994,13 @@ function applyGuide(g,keepNames){
   S={...S,week:g.week,label:g.label||('Semana del '+g.week),parts,total:timer(),endedAt:null,leadIn:0,undo:null,
     meeting:{...S.meeting,openingSong:str(gm.openingSong),middleSong:str(gm.middleSong),closingSong:str(gm.closingSong)}};
   if(!keepNames){S.meeting.chairman='';S.meeting.openingPrayer='';S.meeting.closingPrayer='';S.avisos={}}
-  UI.open=null;save();render();toast('Guía cargada. Escribe los nombres y bloquea cuando esté lista.');
+  UI.open=null;save();render();if(!quiet)toast('Guía cargada. Escribe los nombres y bloquea cuando esté lista.');
 }
 
 /* ===================== pasar al iPhone y copias ===================== */
 function exportData(){
   const strip=m=>({...m,undo:null,total:timer(),endedAt:null,leadIn:0,parts:m.parts.map(p=>({...p,t:timer(),c:timer()}))});
-  return {app:'mi-presidencia',version:2,exported:new Date().toISOString(),semana:strip(S),finde:strip(F),hermanos:H,historial:HIST};
+  return {app:'mi-presidencia',version:2,exported:new Date().toISOString(),semana:strip(S),finde:strip(F),hermanos:H,historial:HIST,programa:PROG,yo:YO};
 }
 async function shareFile(name){
   const blob=new Blob([JSON.stringify(exportData())],{type:'application/json'});
@@ -835,6 +1023,8 @@ function importFile(){
       const seen=new Set(HIST.map(x=>x.mk+'|'+norm(x.name)+'|'+x.role+'|'+x.title));
       for(const x of cleanHist(d.historial))if(!seen.has(x.mk+'|'+norm(x.name)+'|'+x.role+'|'+x.title))HIST.push(x);
       HIST.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+      if(d.programa){const np=cleanProg(d.programa);PROG={weeks:{...PROG.weeks,...np.weeks},imported:np.imported||PROG.imported}}
+      if(typeof d.yo==='string'&&d.yo&&!YO)YO=str(d.yo,120);
       UI.open=null;save();render();toast('Reunión recibida.');
     }catch(e){toast(e.message||'No se pudo leer el archivo.')}
   };
@@ -866,7 +1056,7 @@ function showHermanos(){
   search.oninput=()=>{q=search.value;paint()};
   sortB.onclick=()=>{order=order==='az'?'old':'az';sortB.textContent=order==='az'?'Ordenar: más tiempo sin parte':'Ordenar: A-Z';paint()};
   paint();
-  dialog('👥 Hermanos',h('div',{},h('p',{class:'hint'},'Con el teléfono guardado, «Avisar» abre WhatsApp directamente en su chat. El historial se guarda al pulsar «Finalizar reunión».'),
+  dialog('👥 Teléfonos',h('div',{},h('p',{class:'hint'},'Con el teléfono guardado, «Avisar» abre WhatsApp directamente en su chat. El historial se guarda al pulsar «Finalizar reunión».'),
     h('div',{class:'h-tools'},search,sortB),list,
     h('div',{class:'h-add'},nName,nPhone,addB),h('div',{class:'h-tools'},fromProgram)));
 }
@@ -918,7 +1108,8 @@ function showMenu(){
     b('📤 Enviar al otro dispositivo',()=>shareFile('Mi-Presidencia-reunion.json')),
     b('📥 Recibir del otro dispositivo',importFile),
     b('💾 Guardar copia de seguridad',()=>shareFile('Mi-Presidencia-copia-'+new Date().toISOString().slice(0,10)+'.json')),
-    b('👥 Hermanos, teléfonos e historial',showHermanos),
+    b('📄 Programa de la congregación',showPrograma),
+    b('👥 Teléfonos e historial',showHermanos),
     b('↶ Deshacer último cambio de tiempo',undo),
     b('⏱ Poner a cero los tiempos',resetTimes,'danger'),
     b('🗒 Preparar reunión nueva',newMeeting,'danger'),
@@ -944,12 +1135,12 @@ $('#lockBtn').onclick=()=>lock(!UI.locked);
 $('#guideBtn').onclick=()=>UI.view==='semana'?showGuide():showWT();
 $('#avisosBtn').onclick=showAvisos;
 $('#menuBtn').onclick=showMenu;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wake()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wake();ensureWeek()}});
 setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',save);
 // Al abrir, si hay una parte en marcha, se abre esa.
 {const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
-nameList();render();wake();autoWT();
+nameList();render();wake();ensureWeek();
 if(UI.migrated)toast('Tu preparación se ha traído de la versión anterior.');
 // Sin conexión y actualizaciones seguras (nunca durante una reunión)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){

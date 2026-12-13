@@ -189,3 +189,8 @@ Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de 
 - Recordatorio de avisos pendientes y aviso al próximo discursante.
 - v67: las Palabras de introducción y de conclusión se asignan solas al presidente.
 - v68: en el programa, el nombre va debajo del título y se ve siempre entero.
+
+## Novedades v69
+- `programa.js`: lee el programa impreso de la congregación (PDF con pdf.js, o texto pegado) y guarda las semanas con nombres (`mp2-programa`).
+- Semana automática al abrir, tarjeta de preparación, vista de reunión (atril), «Yo soy» con próxima presidencia.
+- `pdfjs.js` y `pdfjs.worker.js`: pdf.js 3.11.174 de Mozilla (licencia Apache 2.0, `LICENSE-pdfjs.txt`); se cargan solo al importar un PDF.
