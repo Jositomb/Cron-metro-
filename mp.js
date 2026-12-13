@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='66';
+const VERSION='67';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -234,7 +234,11 @@ function numbered(m,p){
   const list=m.parts.filter(x=>!['opening','conclusion'].includes(x.kind));
   return (list.indexOf(p)+1)+'. '+p.title;
 }
-function who(p){return p.person?(p.person+(p.companion?' y '+p.companion:'')):''}
+// Las palabras de introducción y de conclusión las da siempre el presidente.
+function who(p){
+  if(p.kind==='opening'||p.kind==='conclusion')return (S.meeting.chairman||'').trim()||p.person||'';
+  return p.person?(p.person+(p.companion?' y '+p.companion:'')):'';
+}
 function remember(m){m.undo=JSON.stringify({total:m.total,endedAt:m.endedAt,leadIn:m.leadIn,t:m.parts.map(p=>[p.t,p.c])})}
 function undo(){
   const m=M();if(!m.undo)return toast('No hay nada que deshacer.');

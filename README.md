@@ -187,3 +187,4 @@ Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de 
 - Hermanos con teléfono (WhatsApp directo), autocompletar e historial de asignaciones.
 - `update-guide.py` descarga también La Atalaya (edición de estudio) a `watchtower.json`; el fin de semana se rellena solo.
 - Recordatorio de avisos pendientes y aviso al próximo discursante.
+- v67: las Palabras de introducción y de conclusión se asignan solas al presidente.
