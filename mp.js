@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='64';
+const VERSION='65';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -61,7 +61,7 @@ function defaultSemana(){
 }
 function defaultFinde(){
   return {parts:[part({id:'talk',title:'Discurso público',min:30,kind:'talk'}),part({id:'wt',title:'Estudio de La Atalaya',min:60,kind:'wt'})],
-    meeting:{chairman:'',openingSong:'',openingPrayer:'',closingPrayer:''},total:timer(),leadIn:0,endedAt:null,avisos:{},undo:null};
+    meeting:{chairman:'',openingSong:'',openingPrayer:'',closingPrayer:''},next:{theme:'',speaker:'',congregation:''},total:timer(),leadIn:0,endedAt:null,avisos:{},undo:null};
 }
 function cleanSemana(d){
   const base=defaultSemana();if(!d||!Array.isArray(d.parts)||!d.parts.length)return base;
@@ -75,6 +75,7 @@ function cleanFinde(d){
   const m=d.meeting||{};
   return {parts:d.parts.map((p,i)=>part({...p,id:base.parts[i].id,kind:base.parts[i].kind,title:base.parts[i].title})),
     meeting:Object.fromEntries(Object.keys(base.meeting).map(k=>[k,str(m[k],150)])),
+    next:{theme:str(d.next?.theme,300),speaker:str(d.next?.speaker,150),congregation:str(d.next?.congregation,150)},
     total:d.total&&typeof d.total==='object'?{elapsed:Number(d.total.elapsed)||0,started:Number.isFinite(d.total.started)?d.total.started:null}:timer(),
     leadIn:Number(d.leadIn)||0,endedAt:Number.isFinite(d.endedAt)?d.endedAt:null,avisos:d.avisos&&typeof d.avisos==='object'?d.avisos:{},undo:null};
 }
@@ -123,6 +124,7 @@ function migrateOld(){
     if(w&&w.talk){
       const f=defaultFinde();
       Object.assign(f.parts[0],{theme:str(w.talk.theme,300),person:str(w.talk.speaker),song:str(w.talk.song),notes:str(w.talk.notes,8000)});
+      f.next={theme:str(w.talk.nextTheme,300),speaker:str(w.talk.nextSpeaker,150),congregation:''};
       Object.assign(f.parts[1],{theme:str(w.watchtower?.theme,300),person:str(w.watchtower?.conductor),reader:str(w.watchtower?.reader),song:str(w.watchtower?.song),notes:str(w.watchtower?.notes,8000)});
       try{const av=JSON.parse(localStorage.getItem('presidencia-avisados-weekend')||'{}');
         if(av['talk:speaker'])f.avisos['talk:person']=av['talk:speaker'];
@@ -225,8 +227,9 @@ function resetTimes(){
 }
 function newMeeting(){
   if(!confirm('¿Preparar una reunión nueva? Se borran nombres, notas, cuadernos, avisos y tiempos de '+(UI.view==='finde'?'fin de semana':'entre semana')+'.'))return;
-  if(UI.view==='finde')F=defaultFinde();else S=defaultSemana();
-  UI.open=null;UI.locked=false;save();render();toast('Reunión nueva preparada.');
+  if(UI.view==='finde'){const nx=F.next||{};F=defaultFinde();if(nx.theme||nx.speaker){Object.assign(F.parts[0],{theme:nx.theme||'',person:nx.speaker||''});F.next.congregation='';F.parts[0].notes=nx.congregation?'Congregación: '+nx.congregation:''}}
+  else S=defaultSemana();
+  UI.open=null;UI.locked=false;save();render();toast(UI.view==='finde'&&F.parts[0].person?'Reunión nueva preparada. El próximo discurso ya es el de esta semana.':'Reunión nueva preparada.');
 }
 // Ritmo: lo previsto hasta ahora frente al reloj total.
 function pace(m){
@@ -316,6 +319,7 @@ function render(){
     if(UI.view==='semana'&&p.group&&p.group!==group){group=p.group;const g=GROUPS[p.group]||{name:p.group,tone:'living'};main.append(h('h2',{class:'group tone-'+g.tone},g.name))}
     if(UI.view==='semana'&&!p.group&&group&&p.kind==='conclusion')group=null;
     main.append(UI.open===p.id?openCard(m,p):row(m,p));
+    if(UI.view==='finde'&&p.kind==='talk'&&UI.open!==p.id){const nb=nextTalkBox(false);if(nb)main.append(nb)}
   }
   if(UI.view==='semana'&&S.meeting.closingSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')));
   tick();
@@ -324,7 +328,8 @@ function row(m,p){
   const g=GROUPS[p.group];
   const state=p.t.started!=null?'live':p.c.started!=null?'live':p.t.done?'done':'';
   const badge=h('span',{class:'badge'});
-  const el=h('button',{type:'button',class:'row '+(state?'is-'+state:'')+(g?' tone-'+g.tone:''),onclick:()=>{UI.open=p.id;render();scrollToOpen()}},
+  const tone=g?g.tone:UI.view==='finde'?(p.kind==='talk'?'teaching':'living'):'opening';
+  const el=h('button',{type:'button',class:'row '+(state?'is-'+state:'')+' tone-'+tone,onclick:()=>{UI.open=p.id;render();scrollToOpen()}},
     h('span',{class:'row-title'},numbered(m,p)),
     who(p)?h('span',{class:'name'},who(p)):h('span',{class:'name empty'},UI.locked?'':'Sin asignar'),
     badge);
@@ -359,6 +364,21 @@ function meetingCard(m){
   box.append(h('h2',{class:'meeting-title'},'Datos de la reunión'),grid);
   return box;
 }
+// Anuncio del discurso público de la próxima semana.
+function nextTalkBox(editable){
+  const n=F.next||(F.next={theme:'',speaker:'',congregation:''});
+  const has=n.theme||n.speaker;
+  if(UI.locked||!editable){
+    if(!has)return null;
+    return h('section',{class:'next-talk'},h('small',{},'📣 Próxima semana · discurso público'),
+      n.theme?h('p',{class:'nt-theme'},'«'+n.theme+'»'):null,
+      h('p',{class:'nt-who'},h('span',{class:'name'},n.speaker||''),n.congregation?h('span',{class:'nt-cong'},' · '+n.congregation):null));
+  }
+  const set=k=>v=>{n[k]=v};
+  return h('section',{class:'next-talk editing'},h('small',{},'📣 Próxima semana · para anunciar'),
+    field('Tema',n.theme,set('theme'),{placeholder:'Tema del próximo discurso'}),
+    h('div',{class:'two'},field('Discursante',n.speaker,set('speaker'),{name:true,placeholder:'Nombre'}),field('Congregación',n.congregation,set('congregation'),{placeholder:'Opcional'})));
+}
 function ring(cls){
   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('class',cls);svg.setAttribute('aria-hidden','true');
   const a=document.createElementNS(NS,'circle'),b=document.createElementNS(NS,'circle');
@@ -367,7 +387,7 @@ function ring(cls){
 }
 function openCard(m,p){
   const g=GROUPS[p.group],weekend=UI.view==='finde';
-  const card=h('article',{class:'card'+(g?' tone-'+g.tone:'')+(weekend?' tone-'+(p.kind==='talk'?'teaching':'living'):''),id:'open'});
+  const card=h('article',{class:'card tone-'+(g?g.tone:weekend?(p.kind==='talk'?'teaching':'living'):'opening'),id:'open'});
   const head=h('header',{class:'card-head',onclick:e=>{if(e.target.closest('input,textarea,button,a'))return;UI.open=null;render()}},
     h('div',{},h('h3',{},numbered(m,p)),p.theme&&UI.locked?h('p',{class:'theme'},'«'+p.theme+'»'):null,who(p)?h('p',{class:'name big'},who(p)):null),
     h('span',{class:'card-min'},p.min+' min'),h('span',{class:'chev','aria-hidden':'true'},'⌃'));
@@ -394,6 +414,7 @@ function openCard(m,p){
   const body=h('div',{class:'card-body'});
   const set=k=>v=>{p[k]=v};
   if(weekend&&!UI.locked)body.append(field('Tema',p.theme,set('theme'),{}));
+  if(weekend&&p.kind==='talk'){const nb=nextTalkBox(true);if(nb)body.append(nb)}
   const personRow=(label,k,avKey)=>{const f=field(label,p[k],set(k),{name:true,rerender:true});if(f)body.append(h('div',{class:'person'},f,avisoBtn(avKey,p[k])))};
   if(p.kind!=='opening'&&p.kind!=='conclusion'){
     // Bloqueada, los nombres ya están en la cabecera; solo se muestra el lector.
@@ -605,7 +626,7 @@ function paintBar(m){
   else if(coun){const l=coun.counselMin*60000-val(coun.c);phase.textContent='CONSEJO · '+who(coun);title.textContent=numbered(m,coun);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':'');action=['■ Fin del consejo','end',()=>finishCounsel(coun)]}
   else if(pend){phase.textContent='ASIGNACIÓN TERMINADA · '+fmt(val(pend.t));title.textContent=numbered(m,pend)+(who(pend)?' · '+who(pend):'');time.textContent=fmt(pend.counselMin*60000);time.className='bar-time muted';action=['▶ Consejo','start',()=>startCounsel(pend)]}
   else if(!meetingStarted(m)){phase.textContent='ANTES DE EMPEZAR';title.textContent='Canción y oración inicial';time.textContent='';action=['▶ Empezar reunión','start',startMeeting]}
-  else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
+  else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'')+(m===F&&nxt.kind==='wt'&&m.parts[0].t.done&&(F.next?.theme||F.next?.speaker)?' · antes, anuncia el próximo discurso':'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
   else{phase.textContent='FIN DEL PROGRAMA';title.textContent='Total '+fmt(val(m.total));time.textContent='';action=['Finalizar reunión','end',endMeeting]}
   btn.hidden=false;btn.textContent=action[0];btn.className='bar-btn '+action[1];btn.onclick=guard(action[2]);
 }

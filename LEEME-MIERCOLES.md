@@ -23,3 +23,5 @@
 Enviar al otro dispositivo · Recibir del otro dispositivo · Guardar copia · Deshacer · Poner a cero los tiempos · Preparar reunión nueva · Abrir la versión anterior.
 
 - **Palabras de conclusión** tiene tres apartados: **Repaso de la reunión**, **Próxima reunión** y **Anuncios**. Escríbelos antes; con la app bloqueada se leen en letra grande.
+
+- **Fin de semana:** en la tarjeta del Discurso público está el apartado **📣 Próxima semana** (tema, discursante y congregación). Sale en el programa entre el discurso y La Atalaya, y la barra te recuerda anunciarlo. Con «Preparar reunión nueva» pasa a ser el discurso de esa semana.

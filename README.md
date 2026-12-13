@@ -178,3 +178,7 @@ Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de 
 
 ## Novedades v64
 - Palabras de conclusión dividida en Repaso de la reunión, Próxima reunión y Anuncios.
+
+## Novedades v65
+- Fin de semana: anuncio del discurso público de la próxima semana (tema, discursante, congregación); al preparar la reunión nueva pasa a ser el discurso de esa semana.
+- Más color: secciones en bandas de color, filas como tarjetas, relojes y botones con relieve.
