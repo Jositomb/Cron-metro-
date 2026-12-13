@@ -394,3 +394,9 @@ body.atril-on .card.has-counsel .clock-big{font-size:44px}
 .prog-preview li.mine{background:#fff3d6;border-radius:8px}
 .paste summary{cursor:pointer;color:var(--muted);margin:8px 0}
 .paste textarea{width:100%;margin-bottom:6px}
+
+/* Título de la canción */
+.song-hint{display:block;font-size:13px;color:#7a5512;font-style:italic;margin-top:3px}
+.song-hint:empty{display:none}
+.song-line{max-width:100%;white-space:normal;line-height:1.3}
+.meeting .chip-info b{white-space:normal}

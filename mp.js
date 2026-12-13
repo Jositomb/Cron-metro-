@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='69';
+const VERSION='70';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial',programa:'mp2-programa',yo:'mp2-yo'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -413,13 +413,13 @@ function render(){
   if(UI.showAll&&meetingStarted(m)&&!m.endedAt)main.prepend(h('button',{type:'button',class:'atril-back',onclick:()=>{UI.showAll=false;render();scrollTo(0,0)}},'⤢ Volver a la vista de reunión'));
   for(const p of m.parts){
     // Canción intermedia: al terminar «Seamos mejores maestros», antes de «Nuestra vida cristiana».
-    if(UI.view==='semana'&&p===firstLiving(m)&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.middleSong));
+    if(UI.view==='semana'&&p===firstLiving(m)&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+songT(S.meeting.middleSong)));
     if(UI.view==='semana'&&p.group&&p.group!==group){group=p.group;if(!shown.has(group)){shown.add(group);const g=GROUPS[p.group]||{name:p.group,tone:'living'};main.append(h('h2',{class:'group tone-'+g.tone},g.name))}}
     if(UI.view==='semana'&&!p.group&&group&&p.kind==='conclusion')group=null;
     main.append(UI.open===p.id?openCard(m,p):row(m,p));
     if(UI.view==='finde'&&p.kind==='talk'&&UI.open!==p.id){const nb=nextTalkBox(false);if(nb)main.append(nb)}
   }
-  if(UI.view==='semana'&&S.meeting.closingSong)main.append(h('p',{class:'song-line'},'♫ Canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')));
+  if(UI.view==='semana'&&S.meeting.closingSong)main.append(h('p',{class:'song-line'},'♫ Canción '+songT(S.meeting.closingSong)+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')));
   tick();
 }
 function row(m,p){
@@ -440,8 +440,24 @@ let renderLater=false;
 const typing=()=>['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)&&!document.activeElement.closest('dialog');
 function softRender(){setTimeout(()=>{if(typing())renderLater=true;else render()},0)}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(renderLater&&!typing()){renderLater=false;render()}},60));
+/* ---------- Títulos de las canciones (songs.json lo publica GitHub desde jw.org) ---------- */
+let SONGS={};
+try{SONGS=JSON.parse(localStorage.getItem('mp2-canciones')||'{}')||{}}catch(e){SONGS={}}
+const songTitle=n=>{const k=String(n||'').trim().replace(/^0+/,'');return /^\d{1,3}$/.test(k)&&typeof SONGS[k]==='string'?SONGS[k]:''};
+const songT=n=>{const t=songTitle(n);return t?n+' · '+t:String(n||'')};
+async function loadSongs(){
+  try{
+    const r=await fetch('songs.json',{cache:'no-store'});if(!r.ok)return;
+    const d=await r.json(),out={};
+    for(const [k,v] of Object.entries(d.songs||{}))if(/^\d{1,3}$/.test(k)&&typeof v==='string'&&v.length<120)out[k]=v;
+    if(Object.keys(out).length<50)return;
+    const changed=JSON.stringify(out)!==JSON.stringify(SONGS);SONGS=out;
+    try{localStorage.setItem('mp2-canciones',JSON.stringify(out))}catch(e){}
+    if(changed&&!typing())render();
+  }catch(e){}
+}
 function field(label,value,onInput,opts={}){
-  if(UI.locked){if(!value)return null;return h('div',{class:'ro'+(opts.name?' is-name':'')},h('small',{},label),h('div',{class:opts.long?'ro-long':''},value))}
+  if(UI.locked){if(!value)return null;return h('div',{class:'ro'+(opts.name?' is-name':'')},h('small',{},label),h('div',{class:opts.long?'ro-long':''},opts.song?songT(value):value))}
   const id='f'+Math.random().toString(36).slice(2,8);
   const input=opts.long?h('textarea',{id,rows:opts.rows||3,placeholder:opts.placeholder||''}):h('input',{id,type:opts.type||'text',inputmode:opts.type==='number'?'numeric':null,placeholder:opts.placeholder||'',autocomplete:'off'});
   input.value=value||'';
@@ -450,6 +466,11 @@ function field(label,value,onInput,opts={}){
   if(opts.name){
     input.setAttribute('list','dl-hermanos');input.setAttribute('autocapitalize','words');
     input.addEventListener('change',()=>{const v=input.value.trim();if(v&&v.length>2&&!hermano(v)){addHermano(v);save();nameList()}});
+  }
+  if(opts.song){
+    input.setAttribute('inputmode','numeric');
+    hint=h('span',{class:'song-hint'},songTitle(value));
+    input.addEventListener('input',()=>{hint.textContent=songTitle(input.value)});
   }
   input.addEventListener('change',()=>{if(opts.rerender)softRender()});
   return h('label',{class:'field'+(opts.name?' is-name':'')+(opts.small?' small':''),for:id},h('small',{},label),input,hint);
@@ -462,11 +483,11 @@ function meetingCard(m){
     const line=[mt.chairman&&['Presidente',mt.chairman],mt.openingSong&&['Canción',mt.openingSong],mt.openingPrayer&&['Oración',mt.openingPrayer]].filter(Boolean);
     if(!line.length)return h('span');
     box.classList.add('compact');
-    for(const [k,v] of line)box.append(h('span',{class:'chip-info'},h('small',{},k),h('b',{class:k==='Canción'?'':'red'},v)));
+    for(const [k,v] of line)box.append(h('span',{class:'chip-info'},h('small',{},k),h('b',{class:k==='Canción'?'':'red'},k==='Canción'?songT(v):v)));
     return box;
   }
   const grid=h('div',{class:'meeting-grid'});
-  const add=(label,k,name)=>{const f=field(label,mt[k],set(k),{name,rerender:true});grid.append(h('div',{class:'mf'},f,name?avisoBtn('m:'+k,mt[k]):null))};
+  const add=(label,k,name)=>{const f=field(label,mt[k],set(k),{name,rerender:true,song:/Song$/.test(k)});grid.append(h('div',{class:'mf'},f,name?avisoBtn('m:'+k,mt[k]):null))};
   add('Presidente','chairman',true);add('Canción inicial','openingSong');add('Oración inicial','openingPrayer',true);
   if(UI.view==='semana')add('Canción intermedia','middleSong');
   add('Canción final','closingSong');
@@ -661,13 +682,13 @@ function renderAtril(main,m){
   const i=cur?m.parts.indexOf(cur):m.parts.length,doneN=m.parts.filter(p=>p.t.done).length;
   main.append(h('div',{class:'atril-top'},h('span',{class:'atril-prog'},'Parte '+Math.min(doneN+1,m.parts.length)+' de '+m.parts.length),
     h('button',{type:'button',class:'mini',onclick:()=>{UI.showAll=true;render()}},'☰ Ver programa')));
-  if(!cur){main.append(h('section',{class:'atril-end'},h('p',{},'Todas las partes terminadas.'),m===S&&S.meeting.closingSong?h('p',{class:'song-line'},'♫ Canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')):null));return}
-  if(m===S&&cur===firstLiving(m)&&S.meeting.middleSong&&!cur.t.done&&cur.t.started==null&&!val(cur.t))main.append(h('p',{class:'song-line'},'♫ Antes: canción '+S.meeting.middleSong));
+  if(!cur){main.append(h('section',{class:'atril-end'},h('p',{},'Todas las partes terminadas.'),m===S&&S.meeting.closingSong?h('p',{class:'song-line'},'♫ Canción '+songT(S.meeting.closingSong)+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')):null));return}
+  if(m===S&&cur===firstLiving(m)&&S.meeting.middleSong&&!cur.t.done&&cur.t.started==null&&!val(cur.t))main.append(h('p',{class:'song-line'},'♫ Antes: canción '+songT(S.meeting.middleSong)));
   if(m===F&&cur.kind==='wt'&&!val(cur.t)&&cur.t.started==null){const nb=nextTalkBox(false);if(nb)main.append(nb)}
   main.append(openCard(m,cur));
   const nx=m.parts.slice(i+1).find(p=>!p.t.done);
   // La tarjeta ya dice qué viene después; al final, se recuerda la canción y la oración.
-  if(!nx&&m===S&&S.meeting.closingSong)main.append(h('p',{class:'atril-next'},'Después: canción '+S.meeting.closingSong+(S.meeting.closingPrayer?' y oración ('+S.meeting.closingPrayer+')':'')));
+  if(!nx&&m===S&&S.meeting.closingSong)main.append(h('p',{class:'atril-next'},'Después: canción '+songT(S.meeting.closingSong)+(S.meeting.closingPrayer?' y oración ('+S.meeting.closingPrayer+')':'')));
 }
 
 function ring(cls){
@@ -714,7 +735,7 @@ function openCard(m,p){
     if(p.kind==='student'&&!UI.locked)personRow('Acompañante','companion',p.id+':companion');
     if(p.kind==='study'||p.kind==='wt')personRow('Lector','reader',p.id+':reader');
   }
-  if(weekend){const f=field('Canción',p.song,set('song'),{});if(f)body.append(f)}
+  if(weekend){const f=field('Canción',p.song,set('song'),{song:true});if(f)body.append(f)}
   if(!UI.locked)body.append(h('div',{class:'two'},field('Minutos',String(p.min),v=>{p.min=Math.max(0,Math.min(180,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}),
     isCounsel(p)||COUNSEL_KINDS.includes(p.kind)?field('Consejo (min)',String(p.counselMin),v=>{p.counselMin=Math.max(0,Math.min(10,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}):null));
   if(p.kind==='conclusion'){
@@ -917,7 +938,7 @@ function paintBar(m){
   if(cur){const l=cur.min*60000-val(cur.t);phase.textContent='EN CURSO'+(who(cur)?' · '+who(cur):'');title.textContent=numbered(m,cur);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':l<60000?' warn':'');action=['■ Fin','end',()=>finishPart(cur)]}
   else if(coun){const l=coun.counselMin*60000-val(coun.c);phase.textContent='CONSEJO · '+who(coun);title.textContent=numbered(m,coun);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':'');action=['■ Fin del consejo','end',()=>finishCounsel(coun)]}
   else if(pend){phase.textContent='ASIGNACIÓN TERMINADA · '+fmt(val(pend.t));title.textContent=numbered(m,pend)+(who(pend)?' · '+who(pend):'');time.textContent=fmt(pend.counselMin*60000);time.className='bar-time muted';action=['▶ Consejo','start',()=>startCounsel(pend)]}
-  else if(!meetingStarted(m)){phase.textContent='ANTES DE EMPEZAR';title.textContent='Canción y oración inicial';time.textContent='';action=['▶ Empezar reunión','start',startMeeting]}
+  else if(!meetingStarted(m)){phase.textContent='ANTES DE EMPEZAR';title.textContent=m.meeting.openingSong?'Canción '+songT(m.meeting.openingSong)+' y oración':'Canción y oración inicial';time.textContent='';action=['▶ Empezar reunión','start',startMeeting]}
   else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'')+(m===F&&nxt.kind==='wt'&&m.parts[0].t.done&&(F.next?.theme||F.next?.speaker)?' · antes, anuncia el próximo discurso':'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
   else{phase.textContent='FIN DEL PROGRAMA';title.textContent='Total '+fmt(val(m.total));time.textContent='';action=['Finalizar reunión','end',endMeeting]}
   btn.hidden=false;btn.textContent=action[0];btn.className='bar-btn '+action[1];btn.onclick=guard(action[2]);
@@ -1092,7 +1113,7 @@ async function showWT(){
   const d=dialog('📖 La Atalaya de la semana',h('div',{},status,select,info),[apply]);
   let weeks=[];
   const show=()=>{const w=weeks.find(x=>x.week===select.value);info.replaceChildren();if(!w)return;
-    info.append(h('p',{class:'nt-theme'},'«'+w.title+'»'),h('p',{class:'hint'},'Canciones '+[w.openingSong,w.closingSong].filter(Boolean).join(' y ')));apply.disabled=false};
+    info.append(h('p',{class:'nt-theme'},'«'+w.title+'»'),h('p',{class:'hint'},'Canciones '+[w.openingSong,w.closingSong].filter(Boolean).map(songT).join(' y ')));apply.disabled=false};
   try{
     weeks=await wtWeeks();status.textContent='Elige la semana:';
     for(const w of weeks){const [y,m,dd]=w.week.split('-').map(Number),end=new Date(y,m-1,dd+6);select.append(h('option',{value:w.week},'Semana del '+dd+' '+MONTHS_S[m-1]+' al '+end.getDate()+' '+MONTHS_S[end.getMonth()]))}
@@ -1140,7 +1161,7 @@ setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',save);
 // Al abrir, si hay una parte en marcha, se abre esa.
 {const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
-nameList();render();wake();ensureWeek();
+nameList();render();wake();ensureWeek();loadSongs();
 if(UI.migrated)toast('Tu preparación se ha traído de la versión anterior.');
 // Sin conexión y actualizaciones seguras (nunca durante una reunión)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){

@@ -136,6 +136,18 @@ def collect_wt(today):
                 warn(f'Artículo omitido ({url}): {e}')
             time.sleep(.25)
     return weeks
+# ---------- Títulos del cancionero «Cantemos con gozo a Jehová» ----------
+SONGBOOK=BASE+'/es/biblioteca/m%C3%BAsica-canciones/cantemos-con-gozo/'
+def parse_songs(page):
+    songs={}
+    for href,inner in re.findall(r'<a\b[^>]*href=["\']([^"\']*cantemos-con-gozo/\d{1,3}-[^"\']*)["\'][^>]*>(.*?)</a>',page,re.S|re.I):
+        m=re.match(r'^(\d{1,3})\.\s+(.{2,110})$',text(inner))
+        if m:songs.setdefault(str(int(m[1])),m[2].strip())
+    return songs
+def collect_songs():
+    songs=parse_songs(download(SONGBOOK))
+    if len(songs)<100:raise ValueError(f'solo {len(songs)} canciones reconocidas')
+    return songs
 def main():
     today=dt.date.today()
     try:weeks=collect_weeks(today)
@@ -147,6 +159,12 @@ def main():
     for p in ROOT.iterdir():
         if p.is_file() and p.suffix in ['.html','.js','.css','.json','.svg','.webmanifest','.png']:shutil.copy2(p,public/p.name)
     dest=public
+    try:
+        songs=collect_songs()
+        (dest/'songs.json').write_text(json.dumps({'schema':1,'songs':songs},ensure_ascii=False),encoding='utf-8')
+        print(f'Canciones: {len(songs)} títulos.')
+    except Exception as e:
+        warn(f'Títulos de canciones no disponibles: {e}')
     try:wt=collect_wt(today)
     except Exception as e:
         warn(f'La Atalaya no disponible: {e}');wt={}
