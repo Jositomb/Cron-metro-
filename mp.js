@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='67';
+const VERSION='68';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -411,8 +411,9 @@ function row(m,p){
   const badge=h('span',{class:'badge'});
   const tone=g?g.tone:UI.view==='finde'?(p.kind==='talk'?'teaching':'living'):'opening';
   const el=h('button',{type:'button',class:'row '+(state?'is-'+state:'')+' tone-'+tone,onclick:()=>{UI.open=p.id;render();scrollToOpen()}},
-    h('span',{class:'row-title'},numbered(m,p)),
-    who(p)?h('span',{class:'name'},who(p)):h('span',{class:'name empty'},UI.locked?'':'Sin asignar'),
+    // Título arriba y nombre debajo: así el nombre se ve entero aunque el título sea largo.
+    h('span',{class:'row-main'},h('span',{class:'row-title'},numbered(m,p)),
+      who(p)?h('span',{class:'name'},who(p)):h('span',{class:'name empty'},UI.locked?'':'Sin asignar')),
     badge);
   rows.set(p.id,{p,badge});
   return el;
