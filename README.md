@@ -195,3 +195,4 @@ Se ha simulado una reunión completa (asignaciones, pausas, consejo, recarga de 
 - Semana automática al abrir, tarjeta de preparación, vista de reunión (atril), «Yo soy» con próxima presidencia.
 - `pdfjs.js` y `pdfjs.worker.js`: pdf.js 3.11.174 de Mozilla (licencia Apache 2.0, `LICENSE-pdfjs.txt`); se cargan solo al importar un PDF.
 - v70: título de cada canción junto a su número (`songs.json`, que `update-guide.py` genera desde el cancionero de jw.org).
+- v72: icono nuevo (hermano en el atril con un cronómetro pequeño arriba a la derecha).

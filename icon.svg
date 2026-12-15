@@ -1,1 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#eee5d7"/><circle cx="256" cy="256" r="196" fill="#f8f1e5"/><circle cx="256" cy="256" r="150" fill="none" stroke="#28666c" stroke-width="44" stroke-dasharray="23.7 942.5" stroke-dashoffset="-0.0" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="150" fill="none" stroke="#46606f" stroke-width="44" stroke-dasharray="249.9 942.5" stroke-dashoffset="-37.7" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="150" fill="none" stroke="#8a6526" stroke-width="44" stroke-dasharray="193.3 942.5" stroke-dashoffset="-301.6" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="150" fill="none" stroke="#8b4559" stroke-width="44" stroke-dasharray="419.5 942.5" stroke-dashoffset="-508.9" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="96" fill="#f8f1e5"/><path d="M256 256V186" stroke="#1f4f57" stroke-width="20" stroke-linecap="round"/><path d="M256 256l48 30" stroke="#1f4f57" stroke-width="20" stroke-linecap="round"/><circle cx="256" cy="256" r="16" fill="#1f4f57"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f8a93"/><stop offset=".55" stop-color="#226870"/><stop offset="1" stop-color="#163f44"/></linearGradient>
+<radialGradient id="glow" cx=".28" cy=".18" r=".75"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<radialGradient id="face" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#fffdf8"/><stop offset="1" stop-color="#f1e7d3"/></radialGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a648"/><stop offset="1" stop-color="#a8701d"/></linearGradient>
+<linearGradient id="wood2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e6b85c"/><stop offset="1" stop-color="#c38e33"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0b2427" flood-opacity=".45"/></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#glow)"/>
+<g filter="url(#sh)">
+<path d="M118 352 C118 292 150 262 212 262 C274 262 306 292 306 352 Z" fill="#26343b"/>
+<path d="M186 263 L212 330 L238 263 Z" fill="#fbf7ef"/>
+<path d="M186 263 L200 300 L212 330 L196 296 Z M238 263 L224 300 L212 330 L228 296 Z" fill="#1a252b"/>
+<path d="M206 276 L218 276 L222 330 L212 342 L202 330 Z" fill="#9a3f58"/>
+<rect x="198" y="226" width="28" height="44" rx="12" fill="#ead9bf"/>
+<circle cx="212" cy="196" r="50" fill="#f6efe2"/>
+<path d="M163 186 C166 150 192 140 214 140 C240 140 262 154 262 186 C252 168 236 162 212 162 C190 162 172 170 163 186 Z" fill="#3b2a1a" opacity=".85"/>
+</g>
+<g filter="url(#sh)">
+<path d="M96 338 L330 318 L336 346 L102 366 Z" fill="url(#wood2)"/>
+<path d="M126 364 L310 348 L286 452 L150 452 Z" fill="url(#wood)"/>
+<path d="M150 380 L288 368 L272 436 L164 436 Z" fill="none" stroke="#f3d48f" stroke-opacity=".45" stroke-width="4"/>
+<rect x="120" y="448" width="196" height="22" rx="8" fill="#8c5f1b"/>
+</g>
+<g filter="url(#sh)">
+<rect x="375" y="44" width="34" height="17" rx="6" fill="#f6efe2"/>
+<rect x="385" y="58" width="14" height="14" rx="3" fill="#e9dcc3"/>
+<circle cx="392" cy="132" r="64" fill="url(#face)"/></g>
+<circle cx="392" cy="132" r="64" fill="none" stroke="#c08a2b" stroke-opacity=".6" stroke-width="3"/>
+<circle cx="392" cy="132" r="42" fill="none" stroke="#e4d8c2" stroke-width="12"/>
+<path d="M396.4 90.2 A42 42 0 0 1 434.0 133.5" fill="none" stroke="#3f6177" stroke-width="12" stroke-linecap="round"/><path d="M432.8 142.2 A42 42 0 0 1 386.2 173.6" fill="none" stroke="#c08a2b" stroke-width="12" stroke-linecap="round"/><path d="M377.6 171.5 A42 42 0 0 1 350.4 137.8" fill="none" stroke="#9a3f58" stroke-width="12" stroke-linecap="round"/>
+<line x1="392" y1="132" x2="362.3" y2="136.2" stroke="#1f2d2a" stroke-width="6" stroke-linecap="round"/>
+<circle cx="392" cy="132" r="8" fill="#1f2d2a"/><circle cx="392" cy="132" r="3" fill="#c08a2b"/>
+</svg>
