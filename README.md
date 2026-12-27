@@ -1,3 +1,7 @@
+# Mi Presidencia · V73 Evolution
+
+Consulta **LEEME-V73.md** para las mejoras, la sincronización opcional y la instalación automática mediante ZIP.
+
 # Mi Presidencia · versión 62 (app nueva)
 
 App rehecha desde cero: una sola página, ligera y fiable, para presidir entre semana y fin de semana.

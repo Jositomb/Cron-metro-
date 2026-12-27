@@ -1,0 +1,73 @@
+name: Instalar nueva versión desde ZIP
+on:
+  push:
+    branches: [main, master]
+    paths: ['Mi-Presidencia*.zip']
+  workflow_dispatch:
+    inputs:
+      archivo:
+        description: ZIP de Mi Presidencia situado en la raíz
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: instalar-mi-presidencia
+  cancel-in-progress: false
+jobs:
+  instalar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validar y extraer archivos
+        env:
+          ARCHIVO: ${{ inputs.archivo }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess, zipfile, json
+          name=os.environ.get('ARCHIVO','')
+          if os.environ['EVENT']=='push':
+              before=os.environ.get('BEFORE','')
+              if not re.fullmatch(r'[0-9a-f]{40}',before) or set(before)=={'0'}:
+                  raise SystemExit('Ejecuta el workflow manualmente e indica el ZIP.')
+              files=subprocess.check_output(['git','diff','--name-only','--diff-filter=AM',before,'HEAD'],text=True).splitlines()
+              zips=[x for x in files if re.fullmatch(r'Mi-Presidencia[^/]*\.zip',x)]
+              if len(zips)!=1: raise SystemExit('Sube exactamente un ZIP por actualización.')
+              name=zips[0]
+          if not re.fullmatch(r'Mi-Presidencia[^/]*\.zip',name): raise SystemExit('Nombre ZIP no válido.')
+          allow={'.html','.js','.css','.json','.svg','.webmanifest','.png','.py','.md','.txt','.sql','.yml'}
+          with zipfile.ZipFile(name) as z:
+              entries=z.infolist()
+              if len(entries)>150 or sum(x.file_size for x in entries)>35_000_000: raise SystemExit('ZIP demasiado grande.')
+              names=set()
+              for i in entries:
+                  p=pathlib.PurePosixPath(i.filename)
+                  if i.is_dir() or p.name!=i.filename or p.name.startswith('.') or '\\' in i.filename or p.suffix not in allow or i.filename in names or (i.external_attr>>16)&0o170000==0o120000:
+                      raise SystemExit('Entrada no válida: '+i.filename)
+                  names.add(i.filename)
+              if not {'index.html','mp.js','mp.css','version.json','manifest.webmanifest','sw.js'}.issubset(names): raise SystemExit('Faltan archivos de Mi Presidencia.')
+              incoming=int(json.loads(z.read('version.json'))['version'])
+              existing=pathlib.Path('version.json')
+              if existing.exists() and incoming<int(json.loads(existing.read_text())['version']): raise SystemExit('Se ha evitado instalar una versión anterior.')
+              if z.testzip(): raise SystemExit('ZIP dañado.')
+              for i in entries: pathlib.Path(i.filename).write_bytes(z.read(i))
+              print('Versión validada:',incoming)
+          PY
+      - name: Guardar actualización
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- .
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar Mi Presidencia desde ZIP"
+            git push
+          fi
+      - name: Publicar GitHub Pages con la guía
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run actualizar-guia.yml --ref "$GITHUB_REF_NAME"
