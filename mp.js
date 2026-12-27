@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='73';
+const VERSION='74';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial',programa:'mp2-programa',yo:'mp2-yo'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -57,18 +57,18 @@ function defaultSemana(){
       P('Lectura de la Biblia',4,'TESOROS DE LA BIBLIA','reading'),P('Intervención 1',3,'SEAMOS MEJORES MAESTROS','student'),P('Intervención 2',4,'SEAMOS MEJORES MAESTROS','student'),
       P('Intervención 3',5,'SEAMOS MEJORES MAESTROS','student'),P('Parte de Nuestra vida cristiana',15,'NUESTRA VIDA CRISTIANA','living'),
       P('Estudio bíblico de la congregación',30,'NUESTRA VIDA CRISTIANA','study'),P('Palabras de conclusión',3,'','conclusion')],
-    total:timer(),leadIn:0,endedAt:null,avisos:{},undo:null};
+    total:timer(),leadIn:0,endedAt:null,avisos:{},smart:smartClean(),undo:null};
 }
 function defaultFinde(){
   return {parts:[part({id:'talk',title:'Discurso público',min:30,kind:'talk'}),part({id:'wt',title:'Estudio de La Atalaya',min:60,kind:'wt'})],
-    meeting:{chairman:'',openingSong:'',openingPrayer:'',closingSong:'',closingPrayer:''},wtWeek:'',next:{theme:'',speaker:'',congregation:''},total:timer(),leadIn:0,endedAt:null,avisos:{},undo:null};
+    meeting:{chairman:'',openingSong:'',openingPrayer:'',closingSong:'',closingPrayer:''},wtWeek:'',next:{theme:'',speaker:'',congregation:''},total:timer(),leadIn:0,endedAt:null,avisos:{},smart:smartClean(),undo:null};
 }
 function cleanSemana(d){
   const base=defaultSemana();if(!d||!Array.isArray(d.parts)||!d.parts.length)return base;
   const m=d.meeting||{};
   return {week:str(d.week,10),label:str(d.label,120),meeting:Object.fromEntries(Object.keys(base.meeting).map(k=>[k,str(m[k],150)])),
     parts:d.parts.slice(0,40).map(part),total:d.total&&typeof d.total==='object'?{elapsed:Number(d.total.elapsed)||0,started:Number.isFinite(d.total.started)?d.total.started:null}:timer(),
-    leadIn:Number(d.leadIn)||0,endedAt:Number.isFinite(d.endedAt)?d.endedAt:null,avisos:d.avisos&&typeof d.avisos==='object'?d.avisos:{},undo:null};
+    leadIn:Number(d.leadIn)||0,endedAt:Number.isFinite(d.endedAt)?d.endedAt:null,avisos:d.avisos&&typeof d.avisos==='object'?d.avisos:{},smart:smartClean(d.smart),undo:null};
 }
 function cleanFinde(d){
   const base=defaultFinde();if(!d||!Array.isArray(d.parts)||d.parts.length!==2)return base;
@@ -78,7 +78,7 @@ function cleanFinde(d){
     wtWeek:/^\d{4}-\d{2}-\d{2}$/.test(d.wtWeek||'')?d.wtWeek:'',
     next:{theme:str(d.next?.theme,300),speaker:str(d.next?.speaker,150),congregation:str(d.next?.congregation,150)},
     total:d.total&&typeof d.total==='object'?{elapsed:Number(d.total.elapsed)||0,started:Number.isFinite(d.total.started)?d.total.started:null}:timer(),
-    leadIn:Number(d.leadIn)||0,endedAt:Number.isFinite(d.endedAt)?d.endedAt:null,avisos:d.avisos&&typeof d.avisos==='object'?d.avisos:{},undo:null};
+    leadIn:Number(d.leadIn)||0,endedAt:Number.isFinite(d.endedAt)?d.endedAt:null,avisos:d.avisos&&typeof d.avisos==='object'?d.avisos:{},smart:smartClean(d.smart),undo:null};
 }
 
 /* ===================== datos de la versión anterior (solo lectura) ===================== */
@@ -254,64 +254,64 @@ function who(p){
   if(p.kind==='opening'||p.kind==='conclusion')return (S.meeting.chairman||'').trim()||p.person||'';
   return p.person?(p.person+(p.companion?' y '+p.companion:'')):'';
 }
-function remember(m){m.undo=JSON.stringify({total:m.total,endedAt:m.endedAt,leadIn:m.leadIn,t:m.parts.map(p=>[p.t,p.c])})}
+function remember(m){m.undo=JSON.stringify({total:m.total,endedAt:m.endedAt,leadIn:m.leadIn,edge:smartData(m).edge,direct:smartData(m).direct,t:m.parts.map(p=>[p.t,p.c])})}
 function undo(){
   const m=M();if(!m.undo)return toast('No hay nada que deshacer.');
-  const u=JSON.parse(m.undo);m.total=u.total;m.endedAt=u.endedAt;m.leadIn=u.leadIn;m.parts.forEach((p,i)=>{if(u.t[i]){p.t=u.t[i][0];p.c=u.t[i][1]}});m.undo=null;
+  const u=JSON.parse(m.undo);m.total=u.total;m.endedAt=u.endedAt;m.leadIn=u.leadIn;smartData(m).edge=u.edge||0;smartData(m).direct=!!u.direct;m.parts.forEach((p,i)=>{if(u.t[i]){p.t=u.t[i][0];p.c=u.t[i][1]}});m.undo=null;
   save();render();toast('Deshecho.');
 }
-function lock(on){UI.locked=on;save();render()}
+function lock(on){if(!on&&smartAnyLive())return toast('La preparación está protegida durante la reunión.');UI.locked=on;save();render()}
 function startMeeting(){
-  const m=M();if(meetingStarted(m)&&m.total.started!=null)return;
-  remember(m);
-  if(!val(m.total)&&!m.leadIn)m.leadIn=LEAD_IN_MIN;
+  const m=M();if(m.endedAt||m.total.started!=null||smartAnyLive())return;if(!smartPreflight(m))return;
+  remember(m);smartResetClock(m);
+  if(!val(m.total)&&!m.leadIn)m.leadIn=smartData(m).opening;
   m.total.started=now();m.endedAt=null;
   UI.locked=true;UI.showAll=false;save();render();wake();scrollTo(0,0);
   toast('Reunión en marcha. Pulsa Inicio cuando empiece la primera parte.');
 }
 function startPart(p){
-  const m=M(),cur=running(m),coun=inCounsel(m),pend=pendingCounsel(m);
-  const expected=nextPart(m);
-  if(cur&&cur!==p&&!confirm('¿Terminar «'+cur.title+'» e iniciar «'+p.title+'»?'))return;
-  if(pend&&pend!==p&&!confirm('«'+pend.title+'» tiene el consejo pendiente. ¿Iniciar «'+p.title+'» sin darlo?'))return;
-  if(pend&&pend!==p)pend.c.done=true;
-  if(!cur&&!coun&&meetingStarted(m)&&expected&&expected!==p&&!p.t.done&&!confirm('¿Iniciar «'+p.title+'» fuera de orden? Lo siguiente es «'+expected.title+'».'))return;
+  const m=M(),cur=running(m),coun=inCounsel(m),pend=pendingCounsel(m),expected=nextPart(m);
+  if(!m.parts.includes(p)||p.t.done||p.t.started!=null||m.endedAt)return;
+  if(coun||pend){toast('Finaliza el consejo o elige «Pasar sin consejo» antes de continuar.');return}
+  if(!meetingStarted(m)&&!smartPreflight(m))return;
+  if(cur&&cur!==p){toast('Finaliza la asignación en curso antes de iniciar otra.');return}
+  if(expected&&expected!==p&&!confirm('¿Iniciar «'+p.title+'» fuera de orden? Lo siguiente es «'+expected.title+'».'))return;
   remember(m);
-  if(cur&&cur!==p){stop(cur.t);cur.t.done=true}
-  if(coun){stop(coun.c);coun.c.done=true}
-  if(m.total.started==null){if(!val(m.total)&&!m.leadIn)m.leadIn=0;m.total.started=now();UI.locked=true}
+  if(m.total.started==null){if(!val(m.total)){m.leadIn=0;smartData(m).direct=true}m.total.started=now();UI.locked=true;UI.showAll=false}
   p.t.done=false;p.t.started=now();m.endedAt=null;
   UI.open=p.id;save();render();scrollToOpen();wake();
 }
 function finishPart(p){
-  const m=M();remember(m);stop(p.t);p.t.done=true;
+  const m=M();if(!m.parts.includes(p)||p.t.started==null)return;remember(m);stop(p.t);p.t.done=true;smartEdge(m);
   // Con consejo: se para la asignación y espera a que pulses «Consejo».
   if(m===S&&isCounsel(p)){p.c.done=false;UI.open=p.id;save();render();return}
   openNext(p);
 }
-function startCounsel(p){const m=M();remember(m);p.c.started=now();p.c.done=false;if(m.total.started==null)m.total.started=now();UI.open=p.id;save();render();wake()}
-function skipCounsel(p){const m=M();remember(m);stop(p.c);p.c.done=true;openNext(p)}
-function finishCounsel(p){const m=M();remember(m);stop(p.c);p.c.done=true;openNext(p)}
+function startCounsel(p){const m=M();if(pendingCounsel(m)!==p||running(m)||inCounsel(m))return;remember(m);p.c.started=now();p.c.done=false;if(m.total.started==null)m.total.started=now();UI.open=p.id;save();render();wake()}
+function skipCounsel(p){const m=M();if(pendingCounsel(m)!==p||!confirm('¿Pasar a la siguiente asignación sin dar consejo?'))return;remember(m);stop(p.c);p.c.done=true;smartEdge(m);openNext(p)}
+function finishCounsel(p){const m=M();if(inCounsel(m)!==p)return;remember(m);stop(p.c);p.c.done=true;smartEdge(m);openNext(p)}
 function openNext(p){
   const m=M(),i=m.parts.indexOf(p),n=m.parts.slice(i+1).find(x=>!x.t.done)||null;
   UI.open=n?n.id:p.id;save();render();if(n)scrollToOpen();
 }
-function pausePart(p){const m=M();remember(m);stop(p.t);save();render()}
-function resetPart(p){if(!confirm('¿Poner a cero el tiempo de «'+p.title+'»?'))return;const m=M();remember(m);p.t=timer();p.c=timer();save();render()}
+function pausePart(p){const m=M();if(p.t.started==null)return;remember(m);stop(p.t);save();render()}
+function resetPart(p){if(smartAnyLive())return toast('No se puede reiniciar durante la reunión. Usa Deshacer si te has equivocado.');if(!confirm('¿Poner a cero el tiempo de «'+p.title+'»?'))return;const m=M();remember(m);p.t=timer();p.c=timer();save();render()}
 function endMeeting(){
-  const m=M();remember(m);
+  const m=M();if(m.endedAt)return;if((nextPart(m)||running(m)||inCounsel(m)||pendingCounsel(m))&&!confirm('Todavía quedan asignaciones o consejos. ¿Finalizar igualmente?'))return;remember(m);
   for(const p of m.parts){if(p.t.started!=null){stop(p.t);p.t.done=true}if(p.c.started!=null){stop(p.c);p.c.done=true}if(isCounsel(p)&&p.t.done)p.c.done=true}
   stop(m.total);m.endedAt=now();recordHistory(m);evoArchive(m,'Finalizada');save();render();wake();showSummary();
 }
 function resetTimes(){
+  if(smartAnyLive())return toast('Termina la reunión antes de reiniciar los tiempos.');
   if(!confirm('¿Poner a cero todos los tiempos de esta reunión? Los nombres y notas se conservan.'))return;
-  const m=M();evoProtect('Antes de poner a cero');evoArchive(m,'Antes de poner a cero');remember(m);m.total=timer();m.endedAt=null;m.leadIn=0;m.parts.forEach(p=>{p.t=timer();p.c=timer()});UI.open=null;save();render();
+  const m=M();evoProtect('Antes de poner a cero');evoArchive(m,'Antes de poner a cero');remember(m);m.total=timer();m.endedAt=null;m.leadIn=0;smartResetClock(m);m.parts.forEach(p=>{p.t=timer();p.c=timer()});UI.open=null;save();render();
 }
 function newMeeting(){
+  if(smartAnyLive())return toast('Termina la reunión antes de preparar otra.');
   if(!confirm('¿Preparar una reunión nueva? Se borran nombres, notas, cuadernos, avisos y tiempos de '+(UI.view==='finde'?'fin de semana':'entre semana')+'.'))return;
   {const m=M();evoProtect('Antes de nueva reunión');evoArchive(m,'Reunión anterior');if(meetingStarted(m)&&!m.endedAt)recordHistory(m)}
   if(UI.view==='finde')freshFinde();
-  else S=defaultSemana();
+  else {const prior=smartData(S);S=defaultSemana();S.smart=smartClean({templates:prior.templates,opening:prior.opening,middle:prior.middle,closing:prior.closing,transition:prior.transition})}
   UI.open=null;UI.locked=false;save();render();if(UI.view==='finde')autoWT();toast(UI.view==='finde'&&F.parts[0].person?'Reunión nueva preparada. El próximo discurso ya es el de esta semana.':'Reunión nueva preparada.');
 }
 // Ritmo: lo previsto hasta ahora frente al reloj total.
@@ -384,8 +384,8 @@ function avisar(key,name){if(!avisado(key,name))sendWhatsApp(key,name);toggleAvi
 function toggleAviso(key,name){const m=M();if(avisado(key,name))delete m.avisos[key];else m.avisos[key]=name.trim();save();render()}
 function avisoBtn(key,name){
   if(!name||UI.locked)return null;
-  const done=avisado(key,name);
-  return h('button',{type:'button',class:'aviso'+(done?' done':''),'aria-pressed':String(done),'aria-label':(done?'Avisado: ':'Marcar avisado: ')+name,onclick:e=>{e.stopPropagation();avisar(key,name)}},done?'✓ Avisado':'💬 Avisar');
+  const state=smartStatus(key,name);
+  return h('button',{type:'button',class:'aviso '+state+(state!=='pending'?' done':''),'aria-label':'Aviso: '+name,onclick:e=>{e.stopPropagation();smartNotice(key,name)}},state==='confirmed'?'✓ Confirmado':state==='sent'?'✓ Avisado':'💬 Avisar');
 }
 
 /* ===================== pantalla ===================== */
@@ -409,6 +409,7 @@ function render(){
   document.body.classList.remove('atril-on');
   const hero=evoDashboard();if(hero)main.append(hero);
   const prep=prepCard();if(prep)main.append(prep);
+  if(!m.endedAt)main.append(smartForecastCard(m));
   main.append(meetingCard(m));
   let group=null;const shown=new Set();
   if(atril()){renderAtril(main,m);tick();return}
@@ -554,12 +555,12 @@ async function fetchGuide(week){try{const r=await fetch('guide-'+week+'.json',{c
 async function loadProgramWeek(week,quiet){
   const w=progWeek(week);if(!w)return false;
   const g=await fetchGuide(week);
-  if(quiet&&S.total.started!=null)return false;
+  if(smartAnyLive())return false;
   evoProtect('Antes de cargar programa');evoArchive(S,'Programa anterior');
   if(meetingStarted(S)&&!S.endedAt)recordHistory(S);
   // Se conservan las notas de la conclusión si ya eran de esta semana.
   const keep=S.week===week?S.parts.find(p=>p.kind==='conclusion'):null;
-  S=weekFromProgram(w,g);
+  const priorSmart=smartData(S),sameWeek=S.week===week;S=weekFromProgram(w,g);S.smart=sameWeek?smartClean(priorSmart):smartClean({templates:priorSmart.templates,opening:priorSmart.opening,middle:priorSmart.middle,closing:priorSmart.closing,transition:priorSmart.transition});smartResetClock(S);
   if(keep){const c=S.parts.find(p=>p.kind==='conclusion');for(const k of ['review','nextMeeting','announcements','notes'])c[k]=keep[k]}
   UI.open=null;save();render();if(!quiet)toast('Semana cargada con los nombres del programa.');
   return true;
@@ -567,7 +568,7 @@ async function loadProgramWeek(week,quiet){
 // Al abrir la app: si lo guardado es de una semana pasada, prepara la semana actual sola.
 let ensuring=false;
 async function ensureWeek(){
-  if(ensuring)return;ensuring=true;
+  if(ensuring||smartAnyLive())return;ensuring=true;
   try{
     const cur=mondayISO(),start=curStart();
     const sIdle=!meetingStarted(S)||!!S.endedAt;
@@ -576,9 +577,9 @@ async function ensureWeek(){
       if(progWeek(cur)){await loadProgramWeek(cur,true);toast('Semana nueva preparada con el programa.')}
       else{
         const g=await fetchGuide(cur);
-        if(S.total.started!=null)return;
+        if(smartAnyLive())return;
         if(g){applyGuide(g,false,true);toast('Semana nueva: guía cargada.')}
-        else{evoProtect('Antes de cambio semanal');evoArchive(S,'Semana anterior');S=defaultSemana();save();render();toast('Semana nueva. Carga la guía cuando esté publicada.')}
+        else{evoProtect('Antes de cambio semanal');evoArchive(S,'Semana anterior');const prior=smartData(S);S=defaultSemana();S.smart=smartClean({templates:prior.templates,opening:prior.opening,middle:prior.middle,closing:prior.closing,transition:prior.transition});save();render();toast('Semana nueva. Carga la guía cuando esté publicada.')}
       }
     }else if(!meetingStarted(S)&&progWeek(S.week||cur)&&(!S.week||S.week>=cur)&&!hasNames(S)){
       await loadProgramWeek(S.week||cur,true);
@@ -594,6 +595,7 @@ function nextPresidency(){
   return Object.values(PROG.weeks).filter(w=>w.week>=cur&&norm(w.chairman)===me).sort((a,b)=>a.week<b.week?-1:1)[0]||null;
 }
 function showPrograma(){
+  if(smartAnyLive())return toast('El programa no se cambia durante la reunión.');
   if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla?'))return;UI.locked=false;save();render()}
   const weeks=Object.values(PROG.weeks).sort((a,b)=>a.week<b.week?-1:1);
   const status=h('p',{class:'hint'},weeks.length?'Guardado: '+weeks.length+' semanas, del '+weeks[0].label.split(' · ')[0]+' al '+weeks[weeks.length-1].label.split(' · ')[0]+'.':'Elige el PDF del programa que te envían (o pega el texto). La app reconoce cada semana con sus nombres.');
@@ -647,34 +649,14 @@ const progISOlocal=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),St
 /* ===================== tarjeta de preparación ===================== */
 function openPart(p){UI.open=p.id;render();scrollToOpen()}
 function focusMeeting(){UI.open=null;render();requestAnimationFrame(()=>{const i=[...document.querySelectorAll('.meeting input')].find(x=>!x.value)||document.querySelector('.meeting input');if(i){i.scrollIntoView({block:'center'});i.focus()}})}
-function prepSteps(){
-  const pl=people(),pend=pl.filter(x=>!avisado(x.key,x.name));
-  if(UI.view==='semana'){
-    const missingP=S.parts.filter(p=>!['opening','conclusion'].includes(p.kind)&&!p.person);
-    const missingM=['chairman','openingPrayer','closingPrayer'].filter(k=>!S.meeting[k]);
-    const c=S.parts.find(p=>p.kind==='conclusion');
-    const loaded=!!S.week&&S.parts.some(p=>p.guideText||p.title!=='Discurso de Tesoros'&&p.kind==='treasure');
-    return [
-      {label:'Programa',done:loaded,sub:loaded?(S.label||'').split(' · ')[0]:'Cargar',go:showGuide},
-      {label:'Nombres',done:!missingP.length&&!missingM.length,sub:missingP.length+missingM.length?'Faltan '+(missingP.length+missingM.length):'Completos',go:()=>missingM.length?focusMeeting():missingP.length?openPart(missingP[0]):focusMeeting()},
-      {label:'Avisos',done:pl.length>0&&!pend.length,sub:pl.length?(pend.length?pend.length+' por avisar':'Todos'):'—',go:showAvisos},
-      {label:'Anuncios',done:!!(c&&(c.review||c.nextMeeting||c.announcements)),sub:'Conclusión',go:()=>c&&openPart(c)}];
-  }
-  const talk=F.parts[0],wt=F.parts[1];
-  const missing=[!F.meeting.chairman,!talk.person,!wt.person,!wt.reader].filter(Boolean).length;
-  return [
-    {label:'La Atalaya',done:!!wt.theme,sub:wt.theme?'Cargada':'Cargar',go:showWT},
-    {label:'Nombres',done:!missing,sub:missing?'Faltan '+missing:'Completos',go:()=>!F.meeting.chairman?focusMeeting():openPart(!talk.person?talk:wt)},
-    {label:'Avisos',done:pl.length>0&&!pend.length,sub:pl.length?(pend.length?pend.length+' por avisar':'Todos'):'—',go:showAvisos},
-    {label:'Próximo discurso',done:!!F.next?.speaker,sub:F.next?.speaker?'Anotado':'Anotar',go:()=>openPart(talk)}];
-}
+function prepSteps(){return smartPrepSteps()}
 function prepCard(){
   const m=M();if(meetingStarted(m)||m.endedAt)return null;
   const steps=prepSteps(),all=steps.every(s=>s.done),np=nextPresidency();
   const mineLine=null;
   if(all)return h('section',{class:'prep done'},mineLine,h('div',{class:'prep-ok'},h('b',{},'✓ Todo listo para la reunión'),UI.locked?null:h('button',{type:'button',class:'mini',onclick:()=>lock(true)},'🔒 Bloquear')));
   return h('section',{class:'prep'},mineLine,h('h2',{class:'prep-title'},'Preparación'),
-    h('div',{class:'prep-steps'},...steps.map((s,i)=>h('button',{type:'button',class:'prep-step'+(s.done?' ok':''),onclick:()=>{if(UI.locked){lock(false)}s.go()}},
+    h('div',{class:'prep-steps'},...steps.map((s,i)=>h('button',{type:'button',class:'prep-step'+(s.done?' ok':''),onclick:s.go},
       h('span',{class:'prep-dot'},s.done?'✓':String(i+1)),h('span',{class:'prep-text'},h('b',{},s.label),h('small',{},s.sub))))));
 }
 
@@ -729,6 +711,7 @@ function openCard(m,p){
   const clock=h('div',{class:'clock'},h('div',{class:'dials'},mainDial,COUNSEL_KINDS.includes(p.kind)?counselDial:null),h('div',{class:'controls'},startB,endB,counselB,counselEndB,more));
   // Contenido
   const body=h('div',{class:'card-body'});
+  body.append(smartQuickActions(m,p));
   const set=k=>v=>{p[k]=v};
   if(weekend&&!UI.locked)body.append(field('Tema',p.theme,set('theme'),{}));
   if(weekend&&p.kind==='talk'){const nb=nextTalkBox(true);if(nb)body.append(nb)}
@@ -750,6 +733,7 @@ function openCard(m,p){
     for(const [label,k,ph] of blocks){const f=field(label,p[k],set(k),{long:true,rows:3,placeholder:ph});if(f)box.append(f)}
     if(p.notes){const f=field('Otras notas',p.notes,set('notes'),{long:true,rows:2});if(f)box.append(f)}
     if(box.children.length)body.append(box);
+    if(smartData(m).notes)body.append(h('section',{class:'smart-conclusion-bloc'},h('b',{},'Bloc del presidente'),h('p',{class:'archive-note'},smartData(m).notes)));
   }else{
     const notes=field('Notas para presentar',p.notes,set('notes'),{long:true,rows:4,placeholder:'Lo que quieres decir al presentar esta parte'});
     if(notes)body.append(notes);
@@ -758,7 +742,7 @@ function openCard(m,p){
   if(COUNSEL_KINDS.includes(p.kind))body.append(counselArea(p));
   // Siguiente
   const i=m.parts.indexOf(p),n=m.parts.slice(i+1).find(x=>!x.t.done);
-  if(n)body.append(h('div',{class:'next'},h('small',{},'A continuación'),h('b',{},numbered(m,n)),who(n)?h('span',{class:'name'},who(n)):null));
+  if(n)body.append(smartNextCard(m,p));
   card.append(head,h('div',{class:'card-grid'},body,clock));
   openRefs={p,big,lab,sub,arc:r.arc,startB,endB,card,counselB,counselEndB,skipB,counselDial,cBig,cLab,cSub,cArc:c2.arc};
   return card;
@@ -884,11 +868,11 @@ function tick(){
   // Total y ritmo
   $('#totalTime').textContent=fmt(val(m.total));
   $('#totalBox').classList.toggle('live',m.total.started!=null);
-  const d=pace(m),paceEl=$('#pace');
+  const d=meetingStarted(m)&&!m.endedAt?smartForecast(m).delta:null,paceEl=$('#pace');
   if(d==null){paceEl.textContent=m.endedAt?'Terminada':'';paceEl.className='pace'}
   else if(Math.abs(d)<30000){paceEl.textContent='a tiempo';paceEl.className='pace ok'}
-  else if(d>0){paceEl.textContent='+'+fmt(d)+' tarde';paceEl.className='pace late'}
-  else{paceEl.textContent=fmt(-d)+' antes';paceEl.className='pace early'}
+  else if(d>0){paceEl.textContent='+'+fmt(d)+' previsto';paceEl.className='pace late'}
+  else{paceEl.textContent=fmt(-d)+' antes (prev.)';paceEl.className='pace early'}
   // Filas
   for(const {p,badge} of rows.values()){
     const pend=isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done&&!M().endedAt;
@@ -933,7 +917,7 @@ function tick(){
     o.endB.disabled=p.t.started==null;
     o.counselB.hidden=!pend;o.counselEndB.hidden=!cRun;o.skipB.hidden=!pend;
   }
-  paintBar(m);
+  paintBar(m);smartTick(m);
 }
 function paintBar(m){
   const cur=running(m),coun=inCounsel(m),nxt=nextPart(m),pend=pendingCounsel(m);
@@ -950,7 +934,7 @@ function paintBar(m){
 }
 let lastTap=0;
 function guard(fn){return()=>{const t=now();if(t-lastTap<900)return;lastTap=t;fn()}}
-function freshFinde(){const nx=F.next||{};F=defaultFinde();if(nx.theme||nx.speaker){Object.assign(F.parts[0],{theme:nx.theme||'',person:nx.speaker||''});F.next.congregation='';F.parts[0].notes=nx.congregation?'Congregación: '+nx.congregation:''}}
+function freshFinde(){const nx=F.next||{},prior=smartData(F);F=defaultFinde();F.smart=smartClean({templates:prior.templates,opening:prior.opening,middle:prior.middle,closing:prior.closing,transition:prior.transition});if(nx.theme||nx.speaker){Object.assign(F.parts[0],{theme:nx.theme||'',person:nx.speaker||''});F.next.congregation='';F.parts[0].notes=nx.congregation?'Congregación: '+nx.congregation:''}}
 function scrollToOpen(){requestAnimationFrame(()=>{const c=$('#open');if(!c)return;const top=c.getBoundingClientRect().top+scrollY-$('#top').offsetHeight-10;scrollTo({top:Math.max(0,top),behavior:'auto'})})}
 
 /* ===================== diálogos ===================== */
@@ -963,13 +947,9 @@ function showSummary(){
   for(const p of m.parts){const real=val(p.t),diff=real-p.min*60000;list.append(h('li',{},h('span',{},numbered(m,p)),h('b',{},fmt(real)),h('em',{class:Math.abs(diff)<15000?'ok':diff>0?'late':'early'},Math.abs(diff)<15000?'a tiempo':(diff>0?'+':'−')+fmt(Math.abs(diff)))))}
   dialog('Resumen de la reunión',h('div',{},h('p',{class:'big-total'},'Total '+fmt(val(m.total))),list));
 }
-function showAvisos(){
-  const content=h('ul',{class:'avisos'});
-  const paint=()=>{content.replaceChildren();for(const x of people()){const done=avisado(x.key,x.name);content.append(h('li',{class:done?'done':''},h('div',{},h('b',{class:'red'},x.name),h('small',{},x.role)),
-    h('button',{type:'button',class:'aviso'+(done?' done':''),onclick:()=>{avisar(x.key,x.name);paint()}},done?'✓ Avisado':'💬 Avisar')))}};
-  paint();const dd=dialog('Avisos a participantes',h('div',{},h('p',{class:'hint'},'«Avisar» abre WhatsApp con el mensaje escrito: elige el contacto y envíalo.'),content));dd.addEventListener('close',()=>render());
-}
+function showAvisos(){smartNotices()}
 async function showGuide(){
+  if(smartAnyLive())return toast('La guía no se cambia durante la reunión.');
   if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla para cargar la semana?'))return;UI.locked=false;save();render()}
   const status=h('p',{class:'hint'},'Buscando semanas…'),select=h('select',{class:'select'}),preview=h('ul',{class:'guide-preview'});
   const keep=h('input',{type:'checkbox',checked:true}),keepL=h('label',{class:'check'},keep,' Conservar los nombres ya escritos');
@@ -1017,11 +997,11 @@ function applyGuide(g,keepNames,quiet){
       person:prior?.person,companion:prior?.companion,reader:prior?.reader,notes:prior?.notes,review:prior?.review,nextMeeting:prior?.nextMeeting,announcements:prior?.announcements,counselMin:prior?.counselMin??1,
       lessonText:sameLesson?prior.lessonText:'',marks:sameLesson?prior.marks:[],marksOf:sameLesson?prior.marksOf:'',id:prior?.id});
   });
-  const gm=g.meeting||{};
-  S={...S,week:g.week,label:g.label||('Semana del '+g.week),parts,total:timer(),endedAt:null,leadIn:0,undo:null,
+  const gm=g.meeting||{},sameWeek=S.week===g.week,smartOld=smartData(S);
+  S={...S,smart:sameWeek?smartOld:smartClean({templates:smartOld.templates,opening:smartOld.opening,middle:smartOld.middle,closing:smartOld.closing,transition:smartOld.transition}),week:g.week,label:g.label||('Semana del '+g.week),parts,total:timer(),endedAt:null,leadIn:0,undo:null,
     meeting:{...S.meeting,openingSong:str(gm.openingSong),middleSong:str(gm.middleSong),closingSong:str(gm.closingSong)}};
-  if(!keepNames){S.meeting.chairman='';S.meeting.openingPrayer='';S.meeting.closingPrayer='';S.avisos={}}
-  UI.open=null;save();render();if(!quiet)toast('Guía cargada. Escribe los nombres y bloquea cuando esté lista.');
+  if(!keepNames){smartData(S).confirmed={};smartData(S).messages={};S.meeting.chairman='';S.meeting.openingPrayer='';S.meeting.closingPrayer='';S.avisos={}}
+  smartResetClock(S);UI.open=null;save();render();if(!quiet)toast('Guía cargada. Escribe los nombres y bloquea cuando esté lista.');
 }
 
 /* ===================== pasar al iPhone y copias ===================== */
@@ -1036,6 +1016,7 @@ async function shareFile(name){
   const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
 }
 function importFile(){
+  if(smartAnyLive())return toast('Termina la reunión antes de importar.');
   const input=h('input',{type:'file',accept:'.json,application/json'});
   input.onchange=async()=>{
     const f=input.files[0];if(!f)return;
@@ -1059,6 +1040,7 @@ function importFile(){
   input.click();
 }
 function showHermanos(){
+  if(smartAnyLive())return toast('La agenda está protegida mientras presides.');
   let order='az',q='';
   const search=h('input',{type:'search',class:'select',placeholder:'Buscar…'});
   const sortB=h('button',{type:'button',class:'mini'},'Ordenar: más tiempo sin parte');
@@ -1108,12 +1090,13 @@ async function autoWT(){
     const week=mondayISO(),p=F.parts[1];
     if(F.wtWeek===week)return;
     if(p.theme&&!F.wtWeek)return;
-    const w=(await wtWeeks()).find(x=>x.week===week);if(!w||meetingStarted(F))return;
+    const w=(await wtWeeks()).find(x=>x.week===week);if(!w||meetingStarted(F)||smartAnyLive())return;
     applyWT(w);save();if(UI.view==='finde')render();
     if(UI.view==='finde')toast('La Atalaya de esta semana cargada.');
   }catch(e){}
 }
 async function showWT(){
+  if(smartAnyLive())return toast('La Atalaya no se cambia durante la reunión.');
   if(UI.locked){if(!confirm('La preparación está bloqueada. ¿Desbloquearla para cargar La Atalaya?'))return;UI.locked=false;save();render()}
   const status=h('p',{class:'hint'},'Buscando…'),select=h('select',{class:'select'}),info=h('div',{class:'wt-info'});
   const apply=h('button',{type:'button',class:'btn start',disabled:true},'Cargar este artículo');
@@ -1131,6 +1114,7 @@ async function showWT(){
     applyWT(w);save();render();d.close();toast('La Atalaya cargada.')};
 }
 function showMenu(){
+  if(smartAnyLive()){const d=dialog('Durante la reunión',h('div',{class:'menu-list'},h('button',{class:'menu-item',onclick:()=>{d.close();smartQuickNotes()}},'✎ Bloc del presidente'),h('button',{class:'menu-item',onclick:()=>{d.close();smartRead()}},'Modo lectura'),h('button',{class:'menu-item',onclick:()=>{d.close();undo()}},'↶ Deshacer último cambio de tiempo'),h('button',{class:'menu-item danger',onclick:()=>{d.close();endMeeting()}},'Finalizar reunión…')));return}
   const b=(t,f,cls)=>h('button',{type:'button',class:'menu-item'+(cls?' '+cls:''),onclick:()=>{d.close();f()}},t);
   const list=h('div',{class:'menu-list'},
     b('📤 Enviar preparación por archivo',()=>shareFile('Mi-Presidencia-reunion.json')),
@@ -1139,6 +1123,10 @@ function showMenu(){
     b('📚 Historial de presidencias',evoHistory),
     b('🔄 Sincronizar dispositivos',evoSyncDialog),
     b('🎨 Apariencia y pantalla dividida',evoAppearance),
+    b('📋 Preparación guiada',smartContinue),
+    b('✎ Bloc del presidente',smartQuickNotes),
+    b('⏱ Previsión de horario',smartTimeSettings),
+    b('Modo lectura',()=>smartRead()),
     b('📄 Programa de la congregación',showPrograma),
     b('👥 Teléfonos e historial',showHermanos),
     b('↶ Deshacer último cambio de tiempo',undo),
@@ -1160,8 +1148,8 @@ async function wake(){
 }
 
 /* ===================== arranque ===================== */
-$('#tabSemana').onclick=()=>{UI.view='semana';UI.open=null;save();render();scrollTo(0,0)};
-$('#tabFinde').onclick=()=>{UI.view='finde';UI.open=null;save();render();scrollTo(0,0);autoWT()};
+$('#tabSemana').onclick=()=>smartSwitch('semana');
+$('#tabFinde').onclick=()=>smartSwitch('finde');
 $('#lockBtn').onclick=()=>lock(!UI.locked);
 $('#guideBtn').onclick=()=>UI.view==='semana'?showGuide():showWT();
 $('#avisosBtn').onclick=showAvisos;
@@ -1170,7 +1158,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wa
 setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',()=>{save();evoBackup('Al cerrar');});
 // Al abrir, si hay una parte en marcha, se abre esa.
-{const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
+{if(smartLive(S)){UI.view='semana';UI.locked=true}else if(smartLive(F)){UI.view='finde';UI.locked=true}const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
 evoInit();nameList();render();wake();ensureWeek();loadSongs();
 if(UI.migrated)toast('Tu preparación se ha traído de la versión anterior.');
 // Sin conexión y actualizaciones seguras (nunca durante una reunión)

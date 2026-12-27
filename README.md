@@ -1,3 +1,7 @@
+# Mi Presidencia · V74 Smart
+
+Consulta **LEEME-V74.md** para las mejoras y la actualización.
+
 # Mi Presidencia · V73 Evolution
 
 Consulta **LEEME-V73.md** para las mejoras, la sincronización opcional y la instalación automática mediante ZIP.

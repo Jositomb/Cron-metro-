@@ -1,0 +1,36 @@
+/* V74 Smart · acciones relevantes, legibles en iPad y iPhone */
+.smart-hero-action{display:block;width:100%;margin-top:13px;border:0;border-radius:13px;background:#fff;color:var(--hero1);font:750 16px/1.2 var(--sans);min-height:44px;padding:10px 12px;text-align:center;box-shadow:0 3px 12px #0001}
+.smart-forecast{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:6px 0 10px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.smart-forecast>div{flex:1;min-width:0;display:grid;gap:2px}.smart-forecast small{font-size:11px;color:var(--muted);line-height:1.2}.smart-forecast strong{font-size:18px;font-variant-numeric:tabular-nums;line-height:1.1}.smart-forecast>div:nth-child(2) strong{font-size:14px}
+.smart-late{color:var(--red)!important}.smart-early{color:var(--green)!important}
+.smart-quick-actions,.smart-atril-tools,.smart-note-actions,.smart-notice-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.smart-quick-actions{justify-content:flex-end;margin-bottom:0}
+.smart-quick-actions .mini,.smart-atril-tools .mini{min-height:36px;font-size:13px}
+.smart-next .smart-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:7.5em;overflow:auto;margin:8px 0 4px;line-height:1.45;color:var(--ink);font-size:15px}
+.smart-next .mini{align-self:flex-start;margin-top:8px}
+.smart-conclusion-bloc{background:var(--soft);border:1px solid var(--line);padding:11px;border-radius:12px}.smart-conclusion-bloc p{margin:5px 0 0}
+.smart-avisos{display:flex;flex-direction:column;gap:7px;margin:10px 0}
+.smart-notice-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:13px;color:var(--ink);padding:10px 12px;min-height:47px;font-weight:600;overflow-wrap:anywhere}
+.smart-notice-row>div{min-width:0;display:grid;gap:3px}.smart-notice-row small{color:var(--muted);font-size:12px;font-weight:400}
+.smart-pill{border-radius:10px;padding:5px 8px;white-space:nowrap;font-size:12px;font-weight:700;flex:none}
+.smart-pill.pending{background:#ffefd6;color:#825417}.smart-pill.sent{background:#e2eefb;color:#266397}.smart-pill.confirmed{background:#dcefe1;color:#246242}
+.aviso.confirmed{color:#246242;background:#dcefe1}.aviso.sent{color:#266397;background:#e2eefb;border-color:#aac5df}
+.smart-state{font-size:14px;font-weight:700;margin:3px 0 12px;color:var(--teal-dark)}
+.smart-message,.smart-note-area{width:100%;resize:vertical;min-height:115px;font:inherit;line-height:1.5}
+.smart-note-area{min-height:210px}
+.smart-wide{width:100%;margin:7px 0;min-height:43px}
+.smart-details{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px}
+.smart-details summary{cursor:pointer;font-weight:650}
+.smart-confirm{color:var(--green)!important}
+.smart-reading-dialog{width:min(820px,calc(100vw - 20px));max-height:91dvh;padding:15px}
+.smart-reading-dialog h2{margin-bottom:8px}
+.smart-read-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:0;background:var(--paper);padding:7px 0 9px;border-bottom:1px solid var(--line);z-index:2}
+.smart-read-top>div:first-child{min-width:0}.smart-read-top p{margin:2px 0 0}
+.smart-read-time{flex:none;padding:6px 9px;border:1px solid var(--line);border-radius:11px;background:var(--card);text-align:right}
+.smart-read-time span{font-size:10px;color:var(--muted);display:block}.smart-read-clock{font:750 22px/1.15 var(--sans);font-variant-numeric:tabular-nums}
+.smart-font{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin:10px 0}
+.smart-font input{flex:1;min-width:0;accent-color:var(--teal)}
+.smart-reading-text{font-size:28px;line-height:1.58;overflow-wrap:anywhere;min-height:120px}
+.smart-reading-text p{white-space:pre-wrap;margin:0 0 15px}
+.smart-reading-text h3{font-size:14px;color:var(--muted);margin:14px 0 6px}
+@media(max-width:550px){.smart-forecast{gap:7px;padding:8px 9px}.smart-forecast strong{font-size:16px}.smart-forecast small{font-size:10px}.smart-forecast>div:nth-child(2) strong{font-size:12px}.smart-forecast .mini{padding:5px 8px;font-size:12px}.smart-quick-actions{justify-content:flex-start}.smart-atril-tools .mini{font-size:12px;padding:5px 8px}.smart-reading-text{font-size:25px}.smart-notice-row{padding:9px}.smart-pill{padding:4px 6px;font-size:11px}}

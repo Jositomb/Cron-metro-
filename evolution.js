@@ -44,7 +44,7 @@ async function evoBackup(reason='Guardado automático',snapshot=evoState(),force
 function evoSchedule(){if(!evoReady)return;clearTimeout(evoBackupTimer);evoBackupTimer=setTimeout(()=>evoBackup(),900);clearTimeout(evoSyncTimer);evoSyncTimer=setTimeout(()=>evoRunSync(),2500)}
 function evoProtect(reason){if(!evoReady)return;void evoBackup(reason,evoState(),true)}
 function evoArchive(m,reason){
-  if(!m||(!meetingStarted(m)&&!m.week&&!m.wtWeek&&!hasNames(m)&&!m.parts.some(p=>p.notes||p.review||p.announcements||p.nextMeeting||p.theme||p.lessonText||p.chips?.length||p.ink?.length)))return Promise.resolve();
+  if(!m||(!meetingStarted(m)&&!m.week&&!m.wtWeek&&!hasNames(m)&&!m.smart?.notes&&!m.parts.some(p=>p.notes||p.review||p.announcements||p.nextMeeting||p.theme||p.lessonText||p.chips?.length||p.ink?.length)))return Promise.resolve();
   const type=m===F?'finde':'semana',at=Date.now(),week=(type==='finde'?m.wtWeek:m.week)||mondayISO(),data=evoClone({...m,undo:null});
   const freeze=t=>{if(t?.started!=null){t.elapsed=(t.elapsed||0)+Math.max(0,at-t.started);t.started=null}};freeze(data.total);for(const p of data.parts){freeze(p.t);freeze(p.c)}
   const id=type+':'+week+':'+(m.endedAt||m.total.started||'preparacion');
@@ -72,6 +72,7 @@ async function evoHistory(){
 }
 function evoHistoryDetail(x){
   const m=x.data,content=h('div',{},h('p',{class:'hint'},evoDate(x.at)+' · '+x.reason),h('p',{class:'big-total'},'Total '+fmt(m.total?.elapsed||0)),h('p',{},'Presidente: '+(m.meeting?.chairman||'—')));
+  if(m.smart?.notes)content.append(h('section',{class:'smart-conclusion-bloc'},h('b',{},'Bloc del presidente'),h('p',{class:'archive-note'},m.smart.notes)));
   for(const p of m.parts){const info=h('details',{class:'archive-part'},h('summary',{},p.title+' · '+fmt(p.t?.elapsed||0)+(p.c?.elapsed?' + consejo '+fmt(p.c.elapsed):'')),h('p',{},[p.person,p.companion,p.reader].filter(Boolean).join(' · ')));for(const [k,l] of Object.entries({theme:'Tema',notes:'Notas',review:'Repaso',nextMeeting:'Próxima reunión',announcements:'Anuncios',lesson:'Lección',lessonText:'Texto de la lección'}))if(p[k])info.append(h('b',{},l),h('p',{class:'archive-note'},p[k]));if(p.chips?.length)info.append(h('p',{},p.chips.join(' · ')));if(p.ink?.length){const c=h('canvas',{width:600,height:240,class:'archive-ink'});const ctx=c.getContext('2d');if(ctx){ctx.strokeStyle='#24332f';ctx.lineWidth=2;for(const stroke of p.ink){ctx.beginPath();stroke.forEach(([a,b],i)=>i?ctx.lineTo(a*600,b*240):ctx.moveTo(a*600,b*240));ctx.stroke()}}info.append(c)}content.append(info)}
   const d=dialog('Reunión archivada',content,[h('button',{class:'mini',onclick:()=>{d.close();evoHistory()}},'Volver al historial')]);
 }
@@ -87,7 +88,7 @@ function evoDashboard(){
   const days=np?Math.max(0,Math.round((new Date(np.week+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/864e5)):null;
   const title=UI.view==='finde'?'Fin de semana':np?(days===0||np.week===mondayISO()?'Esta semana presides tú':'Tu próxima presidencia'):'Tu próxima reunión';
   const subtitle=np?np.label.split(' · ')[0]+(np.week===mondayISO()?'':' · en '+days+' días (inicio de semana)'):UI.view==='semana'?(S.label||'Carga el programa de la congregación'):(F.wtWeek?'Semana del '+shortDate(F.wtWeek):'Prepara el discurso y La Atalaya');
-  return h('section',{class:'evo-hero'},h('div',{class:'hero-top'},h('div',{},h('small',{},'MI PRESIDENCIA'),h('h1',{},title),h('p',{},subtitle)),h('div',{class:'hero-ring',style:'--progress:'+n*25+'%'},h('strong',{},n+'/4'),h('small',{},'listos'))),h('div',{class:'hero-tools'},h('button',{onclick:evoHistory},'Historial'),h('button',{onclick:evoBackups},'Copias'),h('button',{onclick:evoSyncDialog},'Sincronizar')),h('small',{id:'evoStatus',class:'evo-status'},evoSync.enabled?'Sincronización configurada':'Guardado en este dispositivo'));
+  return h('section',{class:'evo-hero'},h('div',{class:'hero-top'},h('div',{},h('small',{},'MI PRESIDENCIA'),h('h1',{},title),h('p',{},subtitle)),h('div',{class:'hero-ring',style:'--progress:'+n/steps.length*100+'%'},h('strong',{},n+'/'+steps.length),h('small',{},'listos'))),h('button',{class:'smart-hero-action',onclick:smartContinue},n===steps.length?'✓ Preparación lista':'Continuar preparación'),h('div',{class:'hero-tools'},h('button',{onclick:evoHistory},'Historial'),h('button',{onclick:evoBackups},'Copias'),h('button',{onclick:evoSyncDialog},'Sincronizar')),h('small',{id:'evoStatus',class:'evo-status'},evoSync.enabled?'Sincronización configurada':'Guardado en este dispositivo'));
 }
 /* Sincronización privada. El servidor solo recibe un identificador derivado y texto cifrado.
    Las revisiones protegen los cambios simultáneos; nunca se sincroniza una reunión en marcha. */
