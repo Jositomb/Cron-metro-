@@ -1,3 +1,7 @@
+# Mi Presidencia · V75 Pro
+
+Consulta **LEEME-V75.md** para las mejoras y la actualización.
+
 # Mi Presidencia · V74 Smart
 
 Consulta **LEEME-V74.md** para las mejoras y la actualización.

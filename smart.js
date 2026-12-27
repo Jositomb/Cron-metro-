@@ -7,7 +7,7 @@ function smartClean(d){d=d&&typeof d==='object'?d:{};return {
   confirmed:smartMap(d.confirmed),messages:smartMap(d.messages),templates:smartMap(d.templates,20),
   opening:smartNumber(d.opening,5),middle:smartNumber(d.middle,3),closing:smartNumber(d.closing,4),transition:smartNumber(d.transition,0,5),
   edge:Number.isFinite(d.edge)?Math.max(0,d.edge):0,
-  direct:!!d.direct
+  direct:!!d.direct,incidents:proIncidents(d.incidents)
 }}
 function smartData(m=M()){if(!m.smart)m.smart=smartClean();return m.smart}
 const smartLive=m=>m.total.started!=null&&!m.endedAt;
@@ -108,7 +108,7 @@ function smartMissingDialog(){
 }
 function smartReviewNotes(){
   const m=M(),x=m.parts.find(p=>p.kind==='opening')||m.parts[0],c=m.parts.find(p=>p.kind==='conclusion'),d=smartData(m);
-  const p=dialog('Revisar notas y anuncios',h('div',{},h('p',{class:'hint'},'Revisa la introducción y la conclusión. No es obligatorio escribir notas si no las necesitas.'),h('div',{class:'smart-avisos'},h('button',{class:'smart-notice-row',onclick:()=>{p.close();openPart(x)}},m===S?'Introducción ›':'Discurso público ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();openPart(c||m.parts[0])}},m===S?'Conclusión y anuncios ›':'Próximo discurso ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();smartQuickNotes()}},'Bloc del presidente ›')),h('button',{class:'btn start smart-wide',onclick:()=>{d.reviewed=true;save();p.close();render();toast('Notas y anuncios revisados.')}},'✓ Todo revisado / no necesito notas')));
+  const p=dialog('Revisar notas y anuncios',h('div',{},h('p',{class:'hint'},'Revisa la introducción y la conclusión. No es obligatorio escribir notas si no las necesitas.'),h('div',{class:'smart-avisos'},h('button',{class:'smart-notice-row',onclick:()=>{p.close();openPart(x)}},m===S?'Introducción ›':'Discurso público ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();openPart(c||m.parts[0])}},m===S?'Conclusión y anuncios ›':'Próximo discurso ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();smartQuickNotes()}},'Bloc del presidente ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();proAssistant()}},'Asistente de preparación ›'),h('button',{class:'smart-notice-row',onclick:()=>{p.close();proLibrary()}},'Biblioteca personal ›')),h('button',{class:'btn start smart-wide',onclick:()=>{d.reviewed=true;save();p.close();render();toast('Notas y anuncios revisados.')}},'✓ Todo revisado / no necesito notas')));
 }
 function smartContinue(){const step=smartPrepSteps().find(x=>!x.done);if(step)step.go();else {if(!UI.locked)lock(true);toast('Todo listo para la reunión.');}}
 function smartPreflight(m){if(meetingStarted(m))return true;if(smartAnyLive()&&!smartLive(m)){toast('Ya hay otra reunión en marcha.');return false}
@@ -121,7 +121,8 @@ function smartPreflight(m){if(meetingStarted(m))return true;if(smartAnyLive()&&!
    edge es el tiempo total transcurrido al acabar la fase anterior. */
 function smartForecast(m){
   const cfg=smartData(m),parts=m.parts,mid=m===S?parts.findIndex(p=>p.group==='NUESTRA VIDA CRISTIANA'):1;
-  const before=i=>i===0?(cfg.direct?0:cfg.opening):(i===mid?cfg.middle:cfg.transition);
+  const actualMid=m===S?parts.findIndex(p=>p.group==='NUESTRA VIDA CRISTIANA'&&!p.proSkipped):1;
+  const before=(i,at=mid)=>i===0?(cfg.direct?0:cfg.opening):(i===at?cfg.middle:cfg.transition);
   const started=p=>p.t.done||p.t.started!=null||val(p.t)>0;
   let planned=cfg.closing*60000,remaining=cfg.closing*60000;
   let currentGap=false;const total=Math.max(0,val(m.total)),active=!!(running(m)||inCounsel(m)||pendingCounsel(m)||parts.some(p=>!p.t.done&&val(p.t)>0));
@@ -129,8 +130,8 @@ function smartForecast(m){
     const p=parts[i],gap=before(i)*60000,t=p.min*60000,c=isCounsel(p)?p.counselMin*60000:0;
     planned+=gap+t+c;
     if(!started(p)){
-      let rem=gap;
-      if(!active&&!currentGap&&meetingStarted(m)){rem=Math.max(0,gap-Math.max(0,total-cfg.edge));currentGap=true}
+      const remainingGap=before(i,actualMid)*60000;let rem=remainingGap;
+      if(!active&&!currentGap&&meetingStarted(m)){rem=Math.max(0,remainingGap-Math.max(0,total-cfg.edge));currentGap=true}
       remaining+=rem;
     }
     if(!p.t.done)remaining+=Math.max(0,t-val(p.t));

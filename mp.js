@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='74';
+const VERSION='75';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial',programa:'mp2-programa',yo:'mp2-yo'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -41,7 +41,7 @@ const COUNSEL_KINDS=['reading','student','studentTalk'];
 const PERSON_LABEL={opening:'Presidente',treasure:'Discursante',pearls:'Conductor',reading:'Estudiante',student:'Estudiante',studentTalk:'Estudiante',living:'Participante',study:'Conductor',conclusion:'Presidente',talk:'Discursante',wt:'Conductor'};
 function part(o){
   return {id:o.id||uid(),title:str(o.title,150)||'Asignación',min:Math.max(0,Math.min(180,Number(o.min)||0)),group:str(o.group,60),kind:str(o.kind,20)||'living',
-    person:str(o.person,120),companion:str(o.companion,120),reader:str(o.reader,120),theme:str(o.theme,300),song:str(o.song,150),
+    proSkipped:!!o.proSkipped,person:str(o.person,120),companion:str(o.companion,120),reader:str(o.reader,120),theme:str(o.theme,300),song:str(o.song,150),
     notes:str(o.notes,8000),review:str(o.review,8000),nextMeeting:str(o.nextMeeting,8000),announcements:str(o.announcements,8000),guideText:str(o.guideText,16000),guideUrl:str(o.guideUrl,2048),lesson:str(o.lesson,120),lessonUrl:str(o.lessonUrl,2048),
     lessonText:str(o.lessonText,16000),marks:Array.isArray(o.marks)?o.marks.filter(m=>m&&Number.isInteger(m.s)&&Number.isInteger(m.e)&&m.e>m.s).slice(0,400):[],
     marksOf:str(o.marksOf,40),ink:validInk(o.ink)?o.ink:[],chips:Array.isArray(o.chips)?o.chips.filter(x=>typeof x==='string').slice(0,40):[],
@@ -149,6 +149,7 @@ function save(){
     localStorage.setItem(KEYS.historial,JSON.stringify(HIST));
     localStorage.setItem(KEYS.programa,JSON.stringify(PROG));
     localStorage.setItem(KEYS.yo,YO);
+    localStorage.setItem(PRO_KEY,JSON.stringify(proData()));
     saveOK=true;
   }catch(e){saveOK=false}
   $('#saveWarn').hidden=saveOK;
@@ -198,17 +199,17 @@ function waNumber(phone){
 const todayISO=()=>{const t=new Date();return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')};
 function mondayISO(t=new Date()){const m=new Date(t.getFullYear(),t.getMonth(),t.getDate()-(t.getDay()+6)%7);return [m.getFullYear(),String(m.getMonth()+1).padStart(2,'0'),String(m.getDate()).padStart(2,'0')].join('-')}
 // Lo que hizo cada persona en una reunión (para el historial).
-function assignments(m){
+function assignments(m,actual=false){
   const out=[],mt=m.meeting||{},add=(name,role,title)=>{name=(name||'').trim();if(name)out.push({name,role,title})};
   add(mt.chairman,'Presidente','Presidencia');add(mt.openingPrayer,'Oración','Oración inicial');add(mt.closingPrayer,'Oración','Oración final');
   for(const p of m.parts){
-    if(p.kind==='opening'||p.kind==='conclusion')continue;
+    if(p.kind==='opening'||p.kind==='conclusion'||(actual&&(!p.t.done||p.proSkipped)))continue;
     add(p.person,PERSON_LABEL[p.kind]||'Participante',p.title);add(p.companion,'Acompañante',p.title);add(p.reader,'Lector',p.title);
   }
   return out;
 }
 function recordHistory(m){
-  const list=assignments(m);if(!list.length)return;
+  const list=assignments(m,true);if(!list.length)return;
   const d=todayISO(),mk=(m===F?'finde:':'semana:')+(m===S&&S.week?S.week:mondayISO());
   HIST=HIST.filter(x=>x.mk!==mk);
   for(const a of list)HIST.push({d,mk,...a});
@@ -240,7 +241,7 @@ const isCounsel=p=>COUNSEL_KINDS.includes(p.kind)&&p.counselMin>0;
 const running=m=>m.parts.find(p=>p.t.started!=null)||null;
 const inCounsel=m=>m.parts.find(p=>p.c.started!=null)||null;
 const nextPart=m=>m.parts.find(p=>!p.t.done)||null;
-const firstLiving=m=>m===S?m.parts.find(p=>p.kind==='living'||p.kind==='study')||null:null;
+const firstLiving=m=>m===S?m.parts.find(p=>!p.proSkipped&&(p.kind==='living'||p.kind==='study'))||null:null;
 // Consejo pendiente: asignación terminada cuyo consejo aún no ha empezado.
 const pendingCounsel=m=>m===S&&!m.endedAt?m.parts.find(p=>isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done)||null:null;
 const meetingStarted=m=>m.total.started!=null||val(m.total)>0;
@@ -254,10 +255,10 @@ function who(p){
   if(p.kind==='opening'||p.kind==='conclusion')return (S.meeting.chairman||'').trim()||p.person||'';
   return p.person?(p.person+(p.companion?' y '+p.companion:'')):'';
 }
-function remember(m){m.undo=JSON.stringify({total:m.total,endedAt:m.endedAt,leadIn:m.leadIn,edge:smartData(m).edge,direct:smartData(m).direct,t:m.parts.map(p=>[p.t,p.c])})}
+function remember(m){m.undo=JSON.stringify({total:m.total,endedAt:m.endedAt,leadIn:m.leadIn,edge:smartData(m).edge,direct:smartData(m).direct,t:m.parts.map(p=>[p.t,p.c,!!p.proSkipped]),omissions:(smartData(m).incidents||[]).filter(x=>x.type==='Omisión')})}
 function undo(){
   const m=M();if(!m.undo)return toast('No hay nada que deshacer.');
-  const u=JSON.parse(m.undo);m.total=u.total;m.endedAt=u.endedAt;m.leadIn=u.leadIn;smartData(m).edge=u.edge||0;smartData(m).direct=!!u.direct;m.parts.forEach((p,i)=>{if(u.t[i]){p.t=u.t[i][0];p.c=u.t[i][1]}});m.undo=null;
+  const u=JSON.parse(m.undo);m.total=u.total;m.endedAt=u.endedAt;m.leadIn=u.leadIn;smartData(m).edge=u.edge||0;smartData(m).direct=!!u.direct;m.parts.forEach((p,i)=>{if(u.t[i]){p.t=u.t[i][0];p.c=u.t[i][1];p.proSkipped=!!u.t[i][2]}});if(u.omissions)smartData(m).incidents=[...(smartData(m).incidents||[]).filter(x=>x.type!=='Omisión'),...u.omissions];m.undo=null;
   save();render();toast('Deshecho.');
 }
 function lock(on){if(!on&&smartAnyLive())return toast('La preparación está protegida durante la reunión.');UI.locked=on;save();render()}
@@ -266,7 +267,7 @@ function startMeeting(){
   remember(m);smartResetClock(m);
   if(!val(m.total)&&!m.leadIn)m.leadIn=smartData(m).opening;
   m.total.started=now();m.endedAt=null;
-  UI.locked=true;UI.showAll=false;save();render();wake();scrollTo(0,0);
+  UI.locked=true;UI.showAll=false;UI.proDetail=false;save();render();wake();scrollTo(0,0);
   toast('Reunión en marcha. Pulsa Inicio cuando empiece la primera parte.');
 }
 function startPart(p){
@@ -279,7 +280,7 @@ function startPart(p){
   remember(m);
   if(m.total.started==null){if(!val(m.total)){m.leadIn=0;smartData(m).direct=true}m.total.started=now();UI.locked=true;UI.showAll=false}
   p.t.done=false;p.t.started=now();m.endedAt=null;
-  UI.open=p.id;save();render();scrollToOpen();wake();
+  UI.open=p.id;UI.proDetail=false;save();render();scrollToOpen();wake();
 }
 function finishPart(p){
   const m=M();if(!m.parts.includes(p)||p.t.started==null)return;remember(m);stop(p.t);p.t.done=true;smartEdge(m);
@@ -292,19 +293,19 @@ function skipCounsel(p){const m=M();if(pendingCounsel(m)!==p||!confirm('¿Pasar 
 function finishCounsel(p){const m=M();if(inCounsel(m)!==p)return;remember(m);stop(p.c);p.c.done=true;smartEdge(m);openNext(p)}
 function openNext(p){
   const m=M(),i=m.parts.indexOf(p),n=m.parts.slice(i+1).find(x=>!x.t.done)||null;
-  UI.open=n?n.id:p.id;save();render();if(n)scrollToOpen();
+  UI.open=n?n.id:p.id;UI.proDetail=false;save();render();if(n)scrollToOpen();
 }
 function pausePart(p){const m=M();if(p.t.started==null)return;remember(m);stop(p.t);save();render()}
-function resetPart(p){if(smartAnyLive())return toast('No se puede reiniciar durante la reunión. Usa Deshacer si te has equivocado.');if(!confirm('¿Poner a cero el tiempo de «'+p.title+'»?'))return;const m=M();remember(m);p.t=timer();p.c=timer();save();render()}
+function resetPart(p){if(smartAnyLive())return toast('No se puede reiniciar durante la reunión. Usa Deshacer si te has equivocado.');if(!confirm('¿Poner a cero el tiempo de «'+p.title+'»?'))return;const m=M();remember(m);p.t=timer();p.c=timer();p.proSkipped=false;smartData(m).incidents=(smartData(m).incidents||[]).filter(x=>x.type!=='Omisión'||x.part!==p.id);save();render()}
 function endMeeting(){
-  const m=M();if(m.endedAt)return;if((nextPart(m)||running(m)||inCounsel(m)||pendingCounsel(m))&&!confirm('Todavía quedan asignaciones o consejos. ¿Finalizar igualmente?'))return;remember(m);
+  const m=M();if(m.endedAt||!meetingStarted(m))return;if((nextPart(m)||running(m)||inCounsel(m)||pendingCounsel(m))&&!confirm('Todavía quedan asignaciones o consejos. ¿Finalizar igualmente?'))return;remember(m);
   for(const p of m.parts){if(p.t.started!=null){stop(p.t);p.t.done=true}if(p.c.started!=null){stop(p.c);p.c.done=true}if(isCounsel(p)&&p.t.done)p.c.done=true}
-  stop(m.total);m.endedAt=now();recordHistory(m);evoArchive(m,'Finalizada');save();render();wake();showSummary();
+  stop(m.total);m.endedAt=now();m.undo=null;recordHistory(m);evoArchive(m,'Finalizada');save();render();wake();proCloseSummary(m);
 }
 function resetTimes(){
   if(smartAnyLive())return toast('Termina la reunión antes de reiniciar los tiempos.');
   if(!confirm('¿Poner a cero todos los tiempos de esta reunión? Los nombres y notas se conservan.'))return;
-  const m=M();evoProtect('Antes de poner a cero');evoArchive(m,'Antes de poner a cero');remember(m);m.total=timer();m.endedAt=null;m.leadIn=0;smartResetClock(m);m.parts.forEach(p=>{p.t=timer();p.c=timer()});UI.open=null;save();render();
+  const m=M();evoProtect('Antes de poner a cero');evoArchive(m,'Antes de poner a cero');remember(m);m.total=timer();m.endedAt=null;m.leadIn=0;smartResetClock(m);m.parts.forEach(p=>{p.t=timer();p.c=timer();p.proSkipped=false});smartData(m).incidents=[];UI.open=null;save();render();
 }
 function newMeeting(){
   if(smartAnyLive())return toast('Termina la reunión antes de preparar otra.');
@@ -406,14 +407,14 @@ function render(){
   $('#avisosBtn').hidden=!pl.length;
   $('#weekLabel').textContent=UI.view==='semana'?(S.label||(S.week?'Semana del '+S.week:'Sin guía cargada')):'Fin de semana';
   const main=$('#program');main.replaceChildren();rows.clear();openRefs=null;
-  document.body.classList.remove('atril-on');
+  document.body.classList.remove('atril-on','pro-focus');
   const hero=evoDashboard();if(hero)main.append(hero);
   const prep=prepCard();if(prep)main.append(prep);
   if(!m.endedAt)main.append(smartForecastCard(m));
   main.append(meetingCard(m));
   let group=null;const shown=new Set();
-  if(atril()){renderAtril(main,m);tick();return}
-  if(UI.showAll&&meetingStarted(m)&&!m.endedAt)main.prepend(h('button',{type:'button',class:'atril-back',onclick:()=>{UI.showAll=false;render();scrollTo(0,0)}},'⤢ Volver a la vista de reunión'));
+  if(atril()){if(proData().focus&&!UI.proDetail)proFocusRender(main,m);else renderAtril(main,m);tick();return}
+  if(UI.showAll&&meetingStarted(m)&&!m.endedAt)main.prepend(h('button',{type:'button',class:'atril-back',onclick:()=>{UI.showAll=false;UI.proDetail=false;render();scrollTo(0,0)}},'⤢ Volver a la vista de reunión'));
   for(const p of m.parts){
     // Canción intermedia: al terminar «Seamos mejores maestros», antes de «Nuestra vida cristiana».
     if(UI.view==='semana'&&p===firstLiving(m)&&S.meeting.middleSong)main.append(h('p',{class:'song-line'},'♫ Canción '+songT(S.meeting.middleSong)));
@@ -427,7 +428,7 @@ function render(){
 }
 function row(m,p){
   const g=GROUPS[p.group];
-  const state=p.t.started!=null?'live':p.c.started!=null?'live':p.t.done?'done':'';
+  const state=p.proSkipped?'skipped':p.t.started!=null?'live':p.c.started!=null?'live':p.t.done?'done':'';
   const badge=h('span',{class:'badge'});
   const tone=g?g.tone:UI.view==='finde'?(p.kind==='talk'?'teaching':'living'):'opening';
   const el=h('button',{type:'button',class:'row '+(state?'is-'+state:'')+' tone-'+tone,onclick:()=>{UI.open=p.id;render();scrollToOpen()}},
@@ -668,7 +669,7 @@ function renderAtril(main,m){
   if(cur)UI.open=cur.id;
   const i=cur?m.parts.indexOf(cur):m.parts.length,doneN=m.parts.filter(p=>p.t.done).length;
   main.append(h('div',{class:'atril-top'},h('span',{class:'atril-prog'},'Parte '+Math.min(doneN+1,m.parts.length)+' de '+m.parts.length),
-    h('button',{type:'button',class:'mini',onclick:()=>{UI.showAll=true;render()}},'☰ Ver programa')));
+    h('div',{class:'pro-actions'},proData().focus?h('button',{class:'mini',onclick:()=>{UI.proDetail=false;render()}},'Volver a concentración'):null,h('button',{type:'button',class:'mini',onclick:()=>{UI.showAll=true;render()}},'☰ Ver programa'))));
   if(!cur){main.append(h('section',{class:'atril-end'},h('p',{},'Todas las partes terminadas.'),m===S&&S.meeting.closingSong?h('p',{class:'song-line'},'♫ Canción '+songT(S.meeting.closingSong)+(S.meeting.closingPrayer?' · Oración: '+S.meeting.closingPrayer:'')):null));return}
   if(m===S&&cur===firstLiving(m)&&S.meeting.middleSong&&!cur.t.done&&cur.t.started==null&&!val(cur.t))main.append(h('p',{class:'song-line'},'♫ Antes: canción '+songT(S.meeting.middleSong)));
   if(m===F&&cur.kind==='wt'&&!val(cur.t)&&cur.t.started==null){const nb=nextTalkBox(false);if(nb)main.append(nb)}
@@ -711,7 +712,7 @@ function openCard(m,p){
   const clock=h('div',{class:'clock'},h('div',{class:'dials'},mainDial,COUNSEL_KINDS.includes(p.kind)?counselDial:null),h('div',{class:'controls'},startB,endB,counselB,counselEndB,more));
   // Contenido
   const body=h('div',{class:'card-body'});
-  body.append(smartQuickActions(m,p));
+  body.append(smartQuickActions(m,p));if(!UI.locked&&!m.endedAt)body.append(proLibraryTools(p));
   const set=k=>v=>{p[k]=v};
   if(weekend&&!UI.locked)body.append(field('Tema',p.theme,set('theme'),{}));
   if(weekend&&p.kind==='talk'){const nb=nextTalkBox(true);if(nb)body.append(nb)}
@@ -876,7 +877,7 @@ function tick(){
   // Filas
   for(const {p,badge} of rows.values()){
     const pend=isCounsel(p)&&p.t.done&&p.c.started==null&&!p.c.done&&!M().endedAt;
-    badge.textContent=p.t.started!=null?'● '+fmt(Math.max(0,p.min*60000-val(p.t))):p.c.started!=null?'Consejo '+fmt(val(p.c)):pend?'Consejo pendiente':p.t.done?'✓ '+fmt(val(p.t))+(p.c.done&&val(p.c)?' + '+fmt(val(p.c)):''):p.min+' min';
+    badge.textContent=p.proSkipped?'Omitida':p.t.started!=null?'● '+fmt(Math.max(0,p.min*60000-val(p.t))):p.c.started!=null?'Consejo '+fmt(val(p.c)):pend?'Consejo pendiente':p.t.done?'✓ '+fmt(val(p.t))+(p.c.done&&val(p.c)?' + '+fmt(val(p.c)):''):p.min+' min';
   }
   // Tarjeta abierta
   if(openRefs){
@@ -917,18 +918,18 @@ function tick(){
     o.endB.disabled=p.t.started==null;
     o.counselB.hidden=!pend;o.counselEndB.hidden=!cRun;o.skipB.hidden=!pend;
   }
-  paintBar(m);smartTick(m);
+  paintBar(m);smartTick(m);proTick(m);
 }
 function paintBar(m){
   const cur=running(m),coun=inCounsel(m),nxt=nextPart(m),pend=pendingCounsel(m);
   const phase=$('#barPhase'),title=$('#barTitle'),time=$('#barTime'),btn=$('#barBtn');
   let action=null;
   if(m.endedAt&&!cur&&!coun){phase.textContent='REUNIÓN TERMINADA';title.textContent='Total '+fmt(val(m.total));time.textContent='';btn.hidden=true;btn.onclick=null;return}
-  if(cur){const l=cur.min*60000-val(cur.t);phase.textContent='EN CURSO'+(who(cur)?' · '+who(cur):'');title.textContent=numbered(m,cur);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':l<60000?' warn':'');action=['■ Fin','end',()=>finishPart(cur)]}
+  if(cur){const l=cur.min*60000-val(cur.t);phase.textContent='EN CURSO'+(who(cur)?' · '+who(cur):'');title.textContent=numbered(m,cur);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':l<60000?' warn':'');action=['Finalizar asignación','end',()=>finishPart(cur)]}
   else if(coun){const l=coun.counselMin*60000-val(coun.c);phase.textContent='CONSEJO · '+who(coun);title.textContent=numbered(m,coun);time.textContent=(l<0?'+':'')+fmt(Math.abs(l));time.className='bar-time'+(l<0?' over':'');action=['■ Fin del consejo','end',()=>finishCounsel(coun)]}
-  else if(pend){phase.textContent='ASIGNACIÓN TERMINADA · '+fmt(val(pend.t));title.textContent=numbered(m,pend)+(who(pend)?' · '+who(pend):'');time.textContent=fmt(pend.counselMin*60000);time.className='bar-time muted';action=['▶ Consejo','start',()=>startCounsel(pend)]}
+  else if(pend){phase.textContent='ASIGNACIÓN TERMINADA · '+fmt(val(pend.t));title.textContent=numbered(m,pend)+(who(pend)?' · '+who(pend):'');time.textContent=fmt(pend.counselMin*60000);time.className='bar-time muted';action=['Iniciar consejo','start',()=>startCounsel(pend)]}
   else if(!meetingStarted(m)){phase.textContent='ANTES DE EMPEZAR';title.textContent=m.meeting.openingSong?'Canción '+songT(m.meeting.openingSong)+' y oración':'Canción y oración inicial';time.textContent='';action=['▶ Empezar reunión','start',startMeeting]}
-  else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'')+(m===F&&nxt.kind==='wt'&&m.parts[0].t.done&&(F.next?.theme||F.next?.speaker)?' · antes, anuncia el próximo discurso':'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['▶ Inicio','start',()=>startPart(nxt)]}
+  else if(nxt){phase.textContent=(m.total.started!=null?'SIGUIENTE':'EN PAUSA')+(nxt===firstLiving(m)&&S.meeting.middleSong?' · antes, canción '+S.meeting.middleSong:'')+(m===F&&nxt.kind==='wt'&&m.parts[0].t.done&&(F.next?.theme||F.next?.speaker)?' · antes, anuncia el próximo discurso':'');title.textContent=numbered(m,nxt)+(who(nxt)?' · '+who(nxt):'');time.textContent=fmt(nxt.min*60000);time.className='bar-time muted';action=['Iniciar asignación','start',()=>startPart(nxt)]}
   else{phase.textContent='FIN DEL PROGRAMA';title.textContent='Total '+fmt(val(m.total));time.textContent='';action=['Finalizar reunión','end',endMeeting]}
   btn.hidden=false;btn.textContent=action[0];btn.className='bar-btn '+action[1];btn.onclick=guard(action[2]);
 }
@@ -1006,8 +1007,8 @@ function applyGuide(g,keepNames,quiet){
 
 /* ===================== pasar al iPhone y copias ===================== */
 function exportData(){
-  const strip=m=>({...m,undo:null,total:timer(),endedAt:null,leadIn:0,parts:m.parts.map(p=>({...p,t:timer(),c:timer()}))});
-  return {app:'mi-presidencia',version:2,exported:new Date().toISOString(),semana:strip(S),finde:strip(F),hermanos:H,historial:HIST,programa:PROG,yo:YO};
+  const strip=m=>({...m,undo:null,total:timer(),endedAt:null,leadIn:0,smart:{...smartData(m),edge:0,direct:false,incidents:[]},parts:m.parts.map(p=>({...p,proSkipped:false,t:timer(),c:timer()}))});
+  return {app:'mi-presidencia',version:2,exported:new Date().toISOString(),semana:strip(S),finde:strip(F),hermanos:H,historial:HIST,programa:PROG,yo:YO,pro:proData()};
 }
 async function shareFile(name){
   const blob=new Blob([JSON.stringify(exportData())],{type:'application/json'});
@@ -1034,6 +1035,7 @@ function importFile(){
       HIST.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
       if(d.programa){const np=cleanProg(d.programa);PROG={weeks:{...PROG.weeks,...np.weeks},imported:np.imported||PROG.imported}}
       if(typeof d.yo==='string'&&d.yo&&!YO)YO=str(d.yo,120);
+      if(d.pro){const incoming=proClean(d.pro),local=proData(),byId=new Map(local.library.map(x=>[x.id,x]));for(const x of incoming.library)if(!byId.has(x.id)||byId.get(x.id).at<x.at)byId.set(x.id,x);local.library=[...byId.values()].slice(-200);local.profiles={...incoming.profiles,...local.profiles};}
       UI.open=null;save();render();toast('Reunión recibida.');
     }catch(e){toast(e.message||'No se pudo leer el archivo.')}
   };
@@ -1060,7 +1062,7 @@ function showHermanos(){
       const del=h('button',{type:'button',class:'del','aria-label':'Quitar a '+x.name,onclick:()=>{if(!confirm('¿Quitar a '+x.name+' de la lista? Su historial se conserva.'))return;H=H.filter(y=>y!==x);save();nameList();paint()}},'✕');
       const hist=HIST.filter(y=>norm(y.name)===norm(x.name)).slice(-6).reverse();
       const more=hist.length?h('details',{class:'hist'},h('summary',{},last?'Última: '+ago(last.d)+' · '+last.title:''),h('ul',{},...hist.map(y=>h('li',{},shortDate(y.d)+' '+y.d.slice(0,4)+' · '+y.title+(y.role==='Acompañante'||y.role==='Lector'?' ('+y.role.toLowerCase()+')':''))))):h('small',{class:'hint'},'Sin partes registradas');
-      list.append(h('li',{},h('div',{class:'h-main'},h('b',{class:'red'},x.name),more),ph,del));
+      list.append(h('li',{},h('div',{class:'h-main'},h('button',{class:'pro-profile-link',onclick:()=>{const dialogEl=document.querySelector('dialog[open]');dialogEl?.close();proProfile(x.name)}},x.name+' ›'),more),ph,del));
     }
   }
   search.oninput=()=>{q=search.value;paint()};
@@ -1114,7 +1116,7 @@ async function showWT(){
     applyWT(w);save();render();d.close();toast('La Atalaya cargada.')};
 }
 function showMenu(){
-  if(smartAnyLive()){const d=dialog('Durante la reunión',h('div',{class:'menu-list'},h('button',{class:'menu-item',onclick:()=>{d.close();smartQuickNotes()}},'✎ Bloc del presidente'),h('button',{class:'menu-item',onclick:()=>{d.close();smartRead()}},'Modo lectura'),h('button',{class:'menu-item',onclick:()=>{d.close();undo()}},'↶ Deshacer último cambio de tiempo'),h('button',{class:'menu-item danger',onclick:()=>{d.close();endMeeting()}},'Finalizar reunión…')));return}
+  if(smartAnyLive()){const d=dialog('Durante la reunión',h('div',{class:'menu-list'},h('button',{class:'menu-item',onclick:()=>{d.close();smartQuickNotes()}},'✎ Bloc del presidente'),h('button',{class:'menu-item',onclick:()=>{d.close();smartRead()}},'Modo lectura'),h('button',{class:'menu-item',onclick:()=>{d.close();proIncidentsDialog()}},'Resolver imprevistos'),h('button',{class:'menu-item',onclick:()=>{d.close();proToggleFocus()}},proData().focus?'Cambiar a vista detallada':'Modo concentración'),h('button',{class:'menu-item',onclick:()=>{d.close();undo()}},'↶ Deshacer último cambio de tiempo'),h('button',{class:'menu-item danger',onclick:()=>{d.close();endMeeting()}},'Finalizar reunión…')));return}
   const b=(t,f,cls)=>h('button',{type:'button',class:'menu-item'+(cls?' '+cls:''),onclick:()=>{d.close();f()}},t);
   const list=h('div',{class:'menu-list'},
     b('📤 Enviar preparación por archivo',()=>shareFile('Mi-Presidencia-reunion.json')),
@@ -1124,6 +1126,12 @@ function showMenu(){
     b('🔄 Sincronizar dispositivos',evoSyncDialog),
     b('🎨 Apariencia y pantalla dividida',evoAppearance),
     b('📋 Preparación guiada',smartContinue),
+    b('📚 Biblioteca de textos',()=>proLibrary()),
+    b('Asistente de preparación',proAssistant),
+    b('Calendario de presidencias',proCalendar),
+    b('Fichas de participantes',proProfileList),
+    b('Evaluación personal',proEvaluations),
+    b(proData().focus?'Modo concentración: activado':'Modo concentración: desactivado',proToggleFocus),
     b('✎ Bloc del presidente',smartQuickNotes),
     b('⏱ Previsión de horario',smartTimeSettings),
     b('Modo lectura',()=>smartRead()),
@@ -1159,7 +1167,7 @@ setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',()=>{save();evoBackup('Al cerrar');});
 // Al abrir, si hay una parte en marcha, se abre esa.
 {if(smartLive(S)){UI.view='semana';UI.locked=true}else if(smartLive(F)){UI.view='finde';UI.locked=true}const m=M(),cur=running(m)||inCounsel(m)||pendingCounsel(m);if(cur)UI.open=cur.id}
-evoInit();nameList();render();wake();ensureWeek();loadSongs();
+proData();evoInit();nameList();render();wake();ensureWeek();loadSongs();
 if(UI.migrated)toast('Tu preparación se ha traído de la versión anterior.');
 // Sin conexión y actualizaciones seguras (nunca durante una reunión)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
