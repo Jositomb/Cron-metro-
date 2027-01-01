@@ -67,7 +67,7 @@ function smartNextCard(m,p){const i=m.parts.indexOf(p),n=m.parts.slice(i+1).find
     notes?h('p',{class:'smart-preview'},notes):null,h('button',{class:'mini',onclick:()=>smartRead(n)},'Leer presentación'));
 }
 function smartFocus(label,part){
-  if(part)openPart(part);else {UI.open=null;render()}
+  if(part)openPart(part);else {hzProgram();hzDataOpen=true;UI.open=null;render()}
   requestAnimationFrame(()=>{const root=part?document.getElementById('open'):document.querySelector('.meeting');if(!root)return;const field=[...root.querySelectorAll('label.field')].find(x=>x.querySelector('small')?.textContent.trim()===label);const input=field?.querySelector('input,textarea');if(input){input.scrollIntoView({block:'center'});input.focus()}});
 }
 function smartMissing(m=M()){
@@ -160,5 +160,5 @@ function smartTick(m){
   if(clk&&label){const p=running(m),c=inCounsel(m),raw=p?p.min*60000-val(p.t):c?c.counselMin*60000-val(c.c):val(m.total);
     clk.textContent=(raw<0?'+':'')+fmt(Math.abs(raw));label.textContent=p?'Asignación':c?'Consejo':'Total';clk.className='smart-read-clock'+(raw<0?' smart-late':'')}
 }
-function smartSwitch(view){if(UI.view===view)return;if(smartAnyLive()){toast('Protección activa: la reunión en curso permanece visible.');return}UI.view=view;UI.open=null;UI.showAll=false;save();render();scrollTo(0,0);if(view==='finde')autoWT()}
+function smartSwitch(view){if(UI.view===view)return;if(smartAnyLive()){toast('Protección activa: la reunión en curso permanece visible.');return}UI.view=view;hzNewView();UI.open=null;UI.showAll=false;save();render();scrollTo(0,0);if(view==='finde')autoWT()}
 function smartQuickActions(m,p){return h('div',{class:'smart-quick-actions'},h('button',{class:'mini',onclick:smartQuickNotes},'✎ Bloc'),p?h('button',{class:'mini',onclick:()=>smartRead(p)},'Leer notas'):null)}

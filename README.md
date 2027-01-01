@@ -1,3 +1,7 @@
+# Mi Presidencia · V76 Horizonte 2027
+
+Consulta **LEEME-V76.md** para ver la renovación de interfaz y los pasos de actualización.
+
 # Mi Presidencia · V75 Pro
 
 Consulta **LEEME-V75.md** para las mejoras y la actualización.

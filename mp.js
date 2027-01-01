@@ -3,7 +3,7 @@
    Una sola página, ligera y fiable. Todo el estado vive en dos objetos (entre semana y fin de semana)
    guardados en este dispositivo. La pantalla se reconstruye solo al cambiar algo; los relojes se
    actualizan cuatro veces por segundo sin rehacer nada más. */
-const VERSION='75';
+const VERSION='76';
 const KEYS={semana:'mp2-semana',finde:'mp2-finde',ui:'mp2-ui',hermanos:'mp2-hermanos',historial:'mp2-historial',programa:'mp2-programa',yo:'mp2-yo'};
 const LEAD_IN_MIN=5; // canción y oración inicial
 
@@ -313,7 +313,7 @@ function newMeeting(){
   {const m=M();evoProtect('Antes de nueva reunión');evoArchive(m,'Reunión anterior');if(meetingStarted(m)&&!m.endedAt)recordHistory(m)}
   if(UI.view==='finde')freshFinde();
   else {const prior=smartData(S);S=defaultSemana();S.smart=smartClean({templates:prior.templates,opening:prior.opening,middle:prior.middle,closing:prior.closing,transition:prior.transition})}
-  UI.open=null;UI.locked=false;save();render();if(UI.view==='finde')autoWT();toast(UI.view==='finde'&&F.parts[0].person?'Reunión nueva preparada. El próximo discurso ya es el de esta semana.':'Reunión nueva preparada.');
+  hzNewView();UI.open=null;UI.locked=false;save();render();if(UI.view==='finde')autoWT();toast(UI.view==='finde'&&F.parts[0].person?'Reunión nueva preparada. El próximo discurso ya es el de esta semana.':'Reunión nueva preparada.');
 }
 // Ritmo: lo previsto hasta ahora frente al reloj total.
 function pace(m){
@@ -408,10 +408,15 @@ function render(){
   $('#weekLabel').textContent=UI.view==='semana'?(S.label||(S.week?'Semana del '+S.week:'Sin guía cargada')):'Fin de semana';
   const main=$('#program');main.replaceChildren();rows.clear();openRefs=null;
   document.body.classList.remove('atril-on','pro-focus');
-  const hero=evoDashboard();if(hero)main.append(hero);
-  const prep=prepCard();if(prep)main.append(prep);
-  if(!m.endedAt)main.append(smartForecastCard(m));
-  main.append(meetingCard(m));
+  hzHeader(m);
+  if(!smartAnyLive()){
+    if(hzSection==='inicio'){hzHome(main,m);tick();return}
+    if(hzSection==='mas'){hzMore(main);tick();return}
+    main.append(hzProgramIntro(m),hzMeetingWrap(m));
+  }else{
+    if(!m.endedAt)main.append(smartForecastCard(m));
+    main.append(meetingCard(m));
+  }
   let group=null;const shown=new Set();
   if(atril()){if(proData().focus&&!UI.proDetail)proFocusRender(main,m);else renderAtril(main,m);tick();return}
   if(UI.showAll&&meetingStarted(m)&&!m.endedAt)main.prepend(h('button',{type:'button',class:'atril-back',onclick:()=>{UI.showAll=false;UI.proDetail=false;render();scrollTo(0,0)}},'⤢ Volver a la vista de reunión'));
@@ -648,8 +653,8 @@ function showPrograma(){
 const progISOlocal=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 
 /* ===================== tarjeta de preparación ===================== */
-function openPart(p){UI.open=p.id;render();scrollToOpen()}
-function focusMeeting(){UI.open=null;render();requestAnimationFrame(()=>{const i=[...document.querySelectorAll('.meeting input')].find(x=>!x.value)||document.querySelector('.meeting input');if(i){i.scrollIntoView({block:'center'});i.focus()}})}
+function openPart(p){hzProgram();UI.open=p.id;render();scrollToOpen()}
+function focusMeeting(){hzProgram();hzDataOpen=true;UI.open=null;render();requestAnimationFrame(()=>{const i=[...document.querySelectorAll('.meeting input')].find(x=>!x.value)||document.querySelector('.meeting input');if(i){i.scrollIntoView({block:'center'});i.focus()}})}
 function prepSteps(){return smartPrepSteps()}
 function prepCard(){
   const m=M();if(meetingStarted(m)||m.endedAt)return null;
@@ -712,7 +717,7 @@ function openCard(m,p){
   const clock=h('div',{class:'clock'},h('div',{class:'dials'},mainDial,COUNSEL_KINDS.includes(p.kind)?counselDial:null),h('div',{class:'controls'},startB,endB,counselB,counselEndB,more));
   // Contenido
   const body=h('div',{class:'card-body'});
-  body.append(smartQuickActions(m,p));if(!UI.locked&&!m.endedAt)body.append(proLibraryTools(p));
+  if(!UI.locked&&!m.endedAt)body.append(h('details',{class:'hz-extra'},h('summary',{},'Herramientas de esta parte'),smartQuickActions(m,p),proLibraryTools(p)));else body.append(smartQuickActions(m,p));
   const set=k=>v=>{p[k]=v};
   if(weekend&&!UI.locked)body.append(field('Tema',p.theme,set('theme'),{}));
   if(weekend&&p.kind==='talk'){const nb=nextTalkBox(true);if(nb)body.append(nb)}
@@ -725,8 +730,8 @@ function openCard(m,p){
     if(p.kind==='study'||p.kind==='wt')personRow('Lector','reader',p.id+':reader');
   }
   if(weekend){const f=field('Canción',p.song,set('song'),{song:true});if(f)body.append(f)}
-  if(!UI.locked)body.append(h('div',{class:'two'},field('Minutos',String(p.min),v=>{p.min=Math.max(0,Math.min(180,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}),
-    isCounsel(p)||COUNSEL_KINDS.includes(p.kind)?field('Consejo (min)',String(p.counselMin),v=>{p.counselMin=Math.max(0,Math.min(10,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}):null));
+  if(!UI.locked)body.append(h('details',{class:'hz-extra'},h('summary',{},'Duración y consejo'),h('div',{class:'two'},field('Minutos',String(p.min),v=>{p.min=Math.max(0,Math.min(180,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}),
+    isCounsel(p)||COUNSEL_KINDS.includes(p.kind)?field('Consejo (min)',String(p.counselMin),v=>{p.counselMin=Math.max(0,Math.min(10,parseInt(v,10)||0))},{type:'number',small:true,rerender:true}):null)));
   if(p.kind==='conclusion'){
     // Palabras de conclusión, en tres bloques.
     const blocks=[['1 · Repaso de la reunión','review','Ideas principales de hoy'],['2 · Próxima reunión','nextMeeting','Lectura, partes y quién participa'],['3 · Anuncios','announcements','Avisos para la congregación']];
@@ -1162,6 +1167,7 @@ $('#lockBtn').onclick=()=>lock(!UI.locked);
 $('#guideBtn').onclick=()=>UI.view==='semana'?showGuide():showWT();
 $('#avisosBtn').onclick=showAvisos;
 $('#menuBtn').onclick=showMenu;
+$('#hzNav')?.querySelectorAll('button').forEach(b=>b.onclick=()=>hzGoto(b.dataset.section));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wake();ensureWeek()}});
 setInterval(()=>{if(!document.hidden)tick()},250);
 window.addEventListener('pagehide',()=>{save();evoBackup('Al cerrar');});

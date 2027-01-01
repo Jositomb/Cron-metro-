@@ -1,15 +1,15 @@
 /* V73 · Respaldo local, archivo, apariencia y sincronización opcional. */
 'use strict';
 const EVO_PREF='mp73-prefs', EVO_SYNC='mp73-sync';
-let evoPrefs={theme:'oceano',compact:'auto'}, evoSync={}, evoDB, evoBackupTimer, evoSyncTimer, evoReady=false, evoArchiveJobs=Promise.resolve(), evoSyncBusy=false, evoConflict=false;
+let evoPrefs={theme:'horizonte',compact:'auto'}, evoSync={}, evoDB, evoBackupTimer, evoSyncTimer, evoReady=false, evoArchiveJobs=Promise.resolve(), evoSyncBusy=false, evoConflict=false;
 const evoClone=o=>JSON.parse(JSON.stringify(o));
 const evoRunning=()=>S.total.started!=null||F.total.started!=null;
 const evoIdle=()=>!evoRunning()&&!document.hidden&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
 function evoGet(k,base){try{return {...base,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return base}}
 function evoSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-function evoApplyPrefs(){document.documentElement.dataset.theme=['oceano','calido','bosque','noche'].includes(evoPrefs.theme)?evoPrefs.theme:'oceano';document.documentElement.dataset.compact=['auto','on','off'].includes(evoPrefs.compact)?evoPrefs.compact:'auto';const meta=document.querySelector('meta[name=theme-color]');if(meta)meta.setAttribute('content',({oceano:'#eef3f8',calido:'#eee6d8',bosque:'#edf4ee',noche:'#14212d'})[document.documentElement.dataset.theme])}
+function evoApplyPrefs(){document.documentElement.dataset.theme=['horizonte','oceano','calido','bosque','noche'].includes(evoPrefs.theme)?evoPrefs.theme:'horizonte';document.documentElement.dataset.compact=['auto','on','off'].includes(evoPrefs.compact)?evoPrefs.compact:'auto';const meta=document.querySelector('meta[name=theme-color]');if(meta)meta.setAttribute('content',({horizonte:'#f1f3f8',oceano:'#eef3f8',calido:'#eee6d8',bosque:'#edf4ee',noche:'#14212d'})[document.documentElement.dataset.theme])}
 function evoInit(){
-  evoPrefs=evoGet(EVO_PREF,evoPrefs);evoSync=evoGet(EVO_SYNC,{});evoApplyPrefs();evoReady=true;
+  evoPrefs=evoGet(EVO_PREF,evoPrefs);if(!evoPrefs.horizon76){evoPrefs.previousTheme=evoPrefs.theme;evoPrefs.theme='horizonte';evoPrefs.horizon76=true;evoSet(EVO_PREF,evoPrefs)}evoSync=evoGet(EVO_SYNC,{});evoApplyPrefs();evoReady=true;
   evoSchedule();setInterval(()=>evoRunSync(),18000);
   window.addEventListener('online',()=>evoRunSync());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){evoSchedule();evoRunSync()}});
@@ -29,7 +29,7 @@ const evoPut=(s,x)=>evoTx(s,'readwrite',o=>o.put(x));
 const evoDelete=(s,id)=>evoTx(s,'readwrite',o=>o.delete(id));
 function evoState(){return evoClone({app:'mi-presidencia',version:3,semana:{...S,undo:null},finde:{...F,undo:null},hermanos:H,historial:HIST,programa:PROG,yo:YO,pro:proData()})}
 function evoValidate(d){if(!d||d.app!=='mi-presidencia'||![2,3].includes(d.version)||!Array.isArray(d.semana?.parts)||!d.semana.parts.length||!Array.isArray(d.finde?.parts)||d.finde.parts.length!==2)throw Error('Copia de Mi Presidencia no válida');return d}
-function evoRestore(d){evoValidate(d);S=cleanSemana(d.semana);F=cleanFinde(d.finde);H=cleanH(d.hermanos);HIST=cleanHist(d.historial);PROG=cleanProg(d.programa);YO=str(d.yo,120);if(d.pro)PRO75=proClean(d.pro);UI.open=null;UI.locked=evoRunning();if(smartLive(S))UI.view='semana';else if(smartLive(F))UI.view='finde';UI.showAll=false;UI.proDetail=false;save();nameList();render();wake()}
+function evoRestore(d){evoValidate(d);S=cleanSemana(d.semana);F=cleanFinde(d.finde);H=cleanH(d.hermanos);HIST=cleanHist(d.historial);PROG=cleanProg(d.programa);YO=str(d.yo,120);if(d.pro)PRO75=proClean(d.pro);hzNewView();UI.open=null;UI.locked=evoRunning();if(smartLive(S))UI.view='semana';else if(smartLive(F))UI.view='finde';UI.showAll=false;UI.proDetail=false;save();nameList();render();wake()}
 function evoBackupStatus(msg){const e=document.getElementById('evoStatus');if(e)e.textContent=msg}
 async function evoBackup(reason='Guardado automático',snapshot=evoState(),force=false){
   try{
@@ -79,7 +79,7 @@ function evoHistoryDetail(x){
 }
 function evoAppearance(){
   const themes=h('div',{class:'theme-grid'}),compact=h('select',{class:'select'},...['auto','on','off'].map((v,i)=>h('option',{value:v},['Automático según el espacio','Siempre compacto','Normal'][i])));compact.value=evoPrefs.compact;
-  for(const [v,label] of [['oceano','Océano'],['calido','Clásico cálido'],['bosque','Bosque'],['noche','Noche']])themes.append(h('button',{class:'theme-choice '+v,'aria-pressed':String(evoPrefs.theme===v),onclick:()=>{evoPrefs.theme=v;evoSet(EVO_PREF,evoPrefs);evoApplyPrefs();for(const b of themes.children)b.setAttribute('aria-pressed',String(b.classList.contains(v)))}},h('span',{class:'theme-swatch'}),label));
+  for(const [v,label] of [['horizonte','Horizonte'],['oceano','Océano'],['calido','Clásico cálido'],['bosque','Bosque'],['noche','Noche']])themes.append(h('button',{class:'theme-choice '+v,'aria-pressed':String(evoPrefs.theme===v),onclick:()=>{evoPrefs.theme=v;evoSet(EVO_PREF,evoPrefs);evoApplyPrefs();for(const b of themes.children)b.setAttribute('aria-pressed',String(b.classList.contains(v)))}},h('span',{class:'theme-swatch'}),label));
   compact.onchange=()=>{evoPrefs.compact=compact.value;evoSet(EVO_PREF,evoPrefs);evoApplyPrefs()};
   dialog('Apariencia',h('div',{},themes,h('label',{class:'field'},h('small',{},'Vista para pantalla dividida'),compact),h('p',{class:'hint'},'El modo compacto se adapta al espacio disponible al usar JW Library en otra ventana.')));
 }
